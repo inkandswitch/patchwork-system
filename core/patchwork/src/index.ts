@@ -60,6 +60,7 @@ import { createDocOfType, createRouter, type Router } from "./router.js";
 import { createDefaultAccount } from "./createAccount.js";
 import { showBootStatus } from "./boot-status.js";
 import { loadFolderTree } from "./folder-tree.js";
+import { wireModuleSettings } from "./module-settings.js";
 import {
   bootFromLastVisit,
   hashTools,
@@ -496,28 +497,6 @@ function onModuleLoaded(name: string, mod: any): void {
   if (!Array.isArray(mod.plugins)) {
     console.warn(`module ${name} has no plugins array`, Object.keys(mod));
   }
-}
-
-/**
- * Feed the account's module settings document to the ModuleWatcher. Resolves
- * once that list's packages have loaded or given up.
- */
-function wireModuleSettings(
-  accountDocHandle: DocHandle<AccountDoc>,
-  moduleWatcher: ModuleWatcher,
-  onLoaded: () => void
-): Promise<void> {
-  let wired: Promise<void> | undefined;
-  const wire = () => {
-    const url = accountDocHandle.doc()?.moduleSettingsUrl;
-    if (!url) return;
-    wired = moduleWatcher.addUrl("user", url).then(onLoaded);
-    accountDocHandle.off("change", wire);
-  };
-  wire();
-  if (!wired) accountDocHandle.on("change", wire);
-  // An account that names no packages yet has none to wait for.
-  return wired ?? Promise.resolve();
 }
 
 // The tab's own Repo hears the server's heads directly, so this is a filter
