@@ -118,13 +118,19 @@ export class PluginRegistry<D extends PluginDescription, I = any> {
     const others = (entry?.plugins ?? []).filter(
       (p) => !(p.type === type && p.id === plugin.id)
     );
+    const sameVersion = entry?.importUrl === url;
     // The plugin is live, so this is never merged into the entry it replaces.
     packages.add({
       ...entry,
       key,
-      version: entry?.version ?? url,
-      importUrl: entry?.importUrl ?? url,
-      plugins: [...others, { ...plugin, type } as unknown as LivePlugin],
+      version: sameVersion ? entry.version : url,
+      importUrl: url,
+      base: sameVersion ? entry.base : undefined,
+      packageJson: sameVersion ? entry.packageJson : undefined,
+      plugins: [
+        ...others,
+        { ...plugin, type, importUrl: url } as unknown as LivePlugin,
+      ],
       addedBy: { by: "js", url, stack: new Error().stack ?? "" },
     });
   }

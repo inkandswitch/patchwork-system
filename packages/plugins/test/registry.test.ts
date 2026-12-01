@@ -284,6 +284,76 @@ describe("the registry over a listed package", () => {
       addedBy: { by: "package-list", entry: `automerge:${ID}` },
     });
 
+  it("registering newer heads updates the URL and discards stale package metadata", async () => {
+    const type = "test:registered-new-heads";
+    const oldUrl = at(ID, v1);
+    const newUrl = at(ID, v2);
+    const key = sourceOf(oldUrl)!;
+    packages.remove(key);
+    packages.add({
+      key,
+      version: "old-heads",
+      importUrl: oldUrl,
+      base: "https://example.test/old/",
+      packageJson: { name: "old" },
+      plugins: [
+        { type, id: "a" },
+        { type, id: "b" },
+      ],
+      addedBy: { by: "package-list", entry: `automerge:${ID}` },
+    });
+    const registry = getRegistry(type);
+    const events: string[] = [];
+    registry.on("registered", (view) => events.push(view.importUrl));
+    try {
+      registry.register(
+        { ...plugin(type, "a"), importUrl: oldUrl, load: async () => "new" },
+        newUrl
+      );
+      const entry = packages.get(key)!;
+      expect(entry.importUrl).toBe(newUrl);
+      expect(entry.version).toBe(newUrl);
+      expect(entry.base).toBeUndefined();
+      expect(entry.packageJson).toBeUndefined();
+      expect(entry.addedBy.map((a) => a.by)).toEqual(["package-list", "js"]);
+      expect(entry.plugins.map((p) => p.id)).toEqual(["b", "a"]);
+      expect(entry.plugins.find((p) => p.id === "a")?.importUrl).toBe(newUrl);
+      expect(events).toContain(newUrl);
+      expect(registry.get("a")?.importUrl).toBe(newUrl);
+      expect((await registry.load("a"))?.module).toBe("new");
+    } finally {
+      packages.remove(key);
+    }
+  });
+
+  it("keeps the existing metadata when registering at the same URL", () => {
+    const type = "test:registered-same-heads";
+    const url = at(ID, v1);
+    const key = sourceOf(url)!;
+    packages.remove(key);
+    const packageJson = { name: "same" };
+    packages.add({
+      key,
+      version: "heads",
+      importUrl: url,
+      base: "https://example.test/same/",
+      packageJson,
+      plugins: [{ type, id: "a" }],
+      addedBy: { by: "package-list", entry: key },
+    });
+    try {
+      getRegistry(type).register(plugin(type, "a"), url);
+      expect(packages.get(key)).toMatchObject({
+        version: "heads",
+        importUrl: url,
+        base: "https://example.test/same/",
+        packageJson,
+      });
+    } finally {
+      packages.remove(key);
+    }
+  });
+
   it("register on a listed package keeps its other plugins and its package-list origin", () => {
     const type = "test:listed-register";
     const url = at(ID, v1);
