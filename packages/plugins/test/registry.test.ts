@@ -27,6 +27,24 @@ const plugin = (type: string, id: string) =>
   ({ type, id, name: id, load: async () => ({}) }) as any;
 
 describe("registerPlugins and unregisterPlugins", () => {
+  it("uses one registry for mixed-case types and replaces a matching plugin", () => {
+    const url = "https://example.test/case.js";
+    const registry = getRegistry("TEST:MixedCase");
+    expect(registry).toBe(getRegistry("test:mixedcase"));
+    registerPlugins([plugin("TEST:MixedCase", "A")], url);
+    expect(registry.get("A")?.type).toBe("test:mixedcase");
+    registry.register(plugin("Test:MixedCase", "A"), url);
+    expect(packages.get(sourceOf(url)!)?.plugins).toHaveLength(1);
+    unregisterPlugins(url);
+  });
+
+  it("normalizes the first plugin type in a registry without an explicit type", () => {
+    const url = "https://example.test/first-case.js";
+    const registry = new PluginRegistry();
+    registry.register(plugin("Custom:First", "A"), url);
+    expect(registry.get("A")?.type).toBe("custom:first");
+    unregisterPlugins(url);
+  });
   it("unregisters a package's plugins at any heads", () => {
     const type = "test:unregister-any-heads";
     const registry = getRegistry(type);

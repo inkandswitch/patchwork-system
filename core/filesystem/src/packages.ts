@@ -262,9 +262,21 @@ async function importFromPackage(
   conditions: string[],
   importer: (url: string) => Promise<any>,
 ) {
+  const normalize = async (url: string) => {
+    const mod = await importer(url);
+    if (!Array.isArray(mod?.plugins)) return mod;
+    return {
+      ...mod,
+      plugins: mod.plugins.map((plugin: any) =>
+        typeof plugin?.type === "string"
+          ? { ...plugin, type: plugin.type.toLowerCase() }
+          : plugin
+      ),
+    };
+  };
   if (location.kind === "module") {
     log(`importing ${location.href.slice(-60)}`);
-    return importer(location.href);
+    return normalize(location.href);
   }
   const { base, pkgJson } = location;
   // A package that lists its plugins in package.json says what they are
@@ -279,7 +291,7 @@ async function importFromPackage(
     base,
   ).href;
   log(`importing ${entryPointUrl.slice(-60)}`);
-  return importer(entryPointUrl);
+  return normalize(entryPointUrl);
 }
 
 function isRecord(value: unknown): value is Record<string, any> {
@@ -328,6 +340,7 @@ export function pluginsFromManifest(
   const plugins: Array<Record<string, any>> = [];
   for (const [type, byId] of Object.entries(byType)) {
     if (!isRecord(byId)) continue;
+    const pluginType = type.toLowerCase();
     for (const [id, entry] of Object.entries(byId)) {
       if (!isRecord(entry)) continue;
       const { export: subpath, ...description } = entry;
@@ -349,7 +362,7 @@ export function pluginsFromManifest(
           console.warn(error.message);
           plugins.push({
             ...description,
-            type,
+            type: pluginType,
             id,
             load: () => Promise.reject(error),
           });
@@ -365,7 +378,7 @@ export function pluginsFromManifest(
       }
       plugins.push({
         ...description,
-        type,
+        type: pluginType,
         id,
         load,
       });
@@ -395,7 +408,8 @@ export async function importPluginFromPackage(
   const mod = await importPackage(packageUrl, subpath, conditions, importer);
   const plugins: any[] = Array.isArray(mod?.plugins) ? mod.plugins : [];
   const plugin = plugins.find(
-    (p) => p?.type === pluginType && p?.id === pluginId,
+    (p) => typeof p?.type === "string" &&
+      p.type.toLowerCase() === pluginType.toLowerCase() && p?.id === pluginId,
   );
   if (!plugin) {
     throw new Error(

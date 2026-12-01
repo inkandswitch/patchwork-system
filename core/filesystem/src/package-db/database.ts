@@ -211,7 +211,8 @@ export class PackageDatabase {
     const db = await openSaved(name);
     const hydrated = (hydrate ? await readCurrent(db) : [])
       .filter((entry) => !this.#entries.has(entry.key))
-      .sort((a, b) => a.addedAt - b.addedAt);
+      .sort((a, b) => a.addedAt - b.addedAt)
+      .map((entry) => ({ ...entry, plugins: entry.plugins.map(rename) }));
     // Saved entries are older than what was added meanwhile.
     const before = [...this.#entries.values()];
     this.#entries = new Map(
@@ -219,6 +220,7 @@ export class PackageDatabase {
     );
     this.#saved = db;
     for (const entry of before) this.#save(entry);
+    for (const entry of hydrated) this.#save(entry);
     for (const entry of hydrated) this.#events.emit("added", entry);
     await this.#writes;
   }
@@ -310,7 +312,7 @@ function rename(plugin: LivePlugin): LivePlugin {
   if (supportedDataTypes !== undefined) {
     renamed.supportedDatatypes ??= supportedDataTypes;
   }
-  if (renamed.type === "patchwork:dataType") renamed.type = "patchwork:datatype";
+  renamed.type = renamed.type.toLowerCase();
   for (const [name, value] of Object.entries(renamed)) {
     if (typeof value !== "function" || name === "load" || name === "module") {
       continue;

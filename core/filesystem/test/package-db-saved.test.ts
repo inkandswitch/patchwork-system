@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto";
 import { describe, expect, it, vi } from "vitest";
 import { PackageDatabase } from "../src/package-db/index.js";
+import { openSaved, writeCurrent, readCurrent } from "../src/package-db/saved.js";
 
 type Added = Parameters<PackageDatabase["add"]>[0];
 
@@ -19,6 +20,24 @@ let n = 0;
 const name = () => `patchwork-packages test-${n++}`;
 
 describe("saved package database", () => {
+  it("normalizes and persists types from older saved entries", async () => {
+    const dbName = name();
+    const saved = await openSaved(dbName);
+    await writeCurrent(saved, {
+      ...entry("v1"),
+      addedBy: [{ by: "package-list", entry: "x" }],
+      addedAt: 123,
+      plugins: [{ type: "Patchwork:DataType", id: "Data" }],
+    });
+    const database = new PackageDatabase();
+    const added = vi.fn();
+    database.on("added", added);
+    await database.open(dbName);
+    expect(database.plugin("patchwork:datatype", "Data")).toBeDefined();
+    expect(added.mock.calls[0][0].plugins[0].type).toBe("patchwork:datatype");
+    expect((await readCurrent(saved))[0].plugins[0].type).toBe("patchwork:datatype");
+    saved.close();
+  });
   it("an opened database comes back on the next open", async () => {
     const dbName = name();
     const first = new PackageDatabase();

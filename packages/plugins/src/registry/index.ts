@@ -28,6 +28,7 @@ const registries: Record<string, PluginRegistry<any>> = {};
 export function getRegistry<T extends PluginDescription>(
   type: string
 ): PluginRegistry<T> {
+  type = type.toLowerCase();
   if (!registries[type]) {
     registries[type] = new PluginRegistry<T>(type);
   }

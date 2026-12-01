@@ -39,7 +39,7 @@ export class PluginRegistry<D extends PluginDescription, I = any> {
   #type: string | undefined;
 
   constructor(type?: string) {
-    this.#type = type;
+    this.#type = type?.toLowerCase();
     packages.on("added", (entry) => this.#changed(entry));
     packages.on("replaced", (entry, previous) => this.#changed(entry, previous));
     packages.on("removed", (entry) => {
@@ -105,7 +105,7 @@ export class PluginRegistry<D extends PluginDescription, I = any> {
    * keeping its other plugins and whoever added it.
    */
   register(plugin: LoadablePlugin<D, I>, importUrl: string) {
-    const type = (this.#type ??= plugin.type);
+    const type = (this.#type ??= plugin.type.toLowerCase());
     const url = importUrl || plugin.importUrl || "";
     const key = sourceOf(url)!;
     const existing = this.#views().get(plugin.id);

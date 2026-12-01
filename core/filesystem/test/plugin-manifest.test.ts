@@ -6,10 +6,12 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   importPackageFromHttpUrl,
+  importPluginFromPackage,
   importPackageWithJson,
   pluginsFromManifest,
   readPackageJson,
 } from "../src/packages.js";
+import { pluginRecords } from "../src/module-watcher.js";
 
 const manifest = {
   name: "manifest-package",
@@ -47,6 +49,45 @@ afterEach(() => {
 });
 
 describe("patchwork.plugins in package.json", () => {
+  it("normalizes mixed-case manifest types while retaining their export paths", () => {
+    const pkg = {
+      exports: { "./thing": "./thing.js" },
+      patchwork: {
+        plugins: {
+          "Patchwork:DataType": { Data: { export: "./thing" } },
+          "CUSTOM:Widget": { Thing: { export: "./thing" } },
+        },
+      },
+    };
+    expect(pluginsFromManifest(pkg, fixtureBase).map(({ type, id }) => [type, id]))
+      .toEqual([["patchwork:datatype", "Data"], ["custom:widget", "Thing"]]);
+    expect(pluginRecords([], pkg, fixtureBase)).toEqual([
+      { type: "patchwork:datatype", id: "Data", export: "./thing" },
+      { type: "custom:widget", id: "Thing", export: "./thing" },
+    ]);
+  });
+
+  it("normalizes entry-point types and loads the matching plugin", async () => {
+    const implementation = { init: true };
+    const importer = vi.fn(async () => ({
+      plugins: [
+        { type: "Patchwork:DataType", id: "Data", load: async () => implementation },
+        { type: "Custom:Widget", id: "Data", load: async () => "widget" },
+      ],
+    }));
+    const url = "https://example.test/index.js";
+    const mod = await importPackageFromHttpUrl(url, ".", undefined, importer);
+    expect(mod.plugins.map((p: any) => p.type)).toEqual([
+      "patchwork:datatype", "custom:widget",
+    ]);
+    await expect(importPluginFromPackage(url, "PATCHWORK:datatype", "Data", ".", undefined, importer))
+      .resolves.toBe(implementation);
+    await expect(importPluginFromPackage(url, "custom:widget", "Data", ".", undefined, importer))
+      .resolves.toBe("widget");
+    await expect(importPluginFromPackage(url, "custom:widget", "data", ".", undefined, importer))
+      .rejects.toThrow("No plugin");
+  });
+
   it("lists the plugins from package.json without importing the entry point", async () => {
     const fetch = vi.fn(async () => ({
       ok: true,

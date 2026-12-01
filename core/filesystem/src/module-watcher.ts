@@ -175,13 +175,21 @@ export function pluginRecords(
 ) {
   if (hasPluginManifest(packageJson)) {
     const byType = packageJson.patchwork.plugins;
-    return pluginsFromManifest(packageJson, base).map(({ load, ...plugin }) => ({
-      ...plugin,
-      export: byType[plugin.type][plugin.id].export,
-    })) as PluginRecord[];
+    return Object.entries(byType).flatMap(([type, entries]) =>
+      pluginsFromManifest(
+        { ...packageJson, patchwork: { ...packageJson.patchwork, plugins: { [type]: entries } } },
+        base,
+      ).map(({ load, ...plugin }) => ({
+        ...plugin,
+        export: byType[type][plugin.id].export,
+      }))
+    ) as PluginRecord[];
   }
   return plugins.map(
-    ({ load, import: _import, module, ...plugin }) => plugin
+    ({ load, import: _import, module, ...plugin }) => ({
+      ...plugin,
+      type: typeof plugin.type === "string" ? plugin.type.toLowerCase() : plugin.type,
+    })
   ) as PluginRecord[];
 }
 

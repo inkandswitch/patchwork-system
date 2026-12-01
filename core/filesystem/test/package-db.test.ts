@@ -214,6 +214,7 @@ describe("PackageDatabase", () => {
       entry("a", [
         { type: "patchwork:tool", id: "tool", supportedDataTypes: ["d"] },
         { type: "patchwork:dataType", id: "dt" },
+        { type: "Custom:Widget", id: "CaseSensitiveId" },
       ]),
     );
 
@@ -222,6 +223,7 @@ describe("PackageDatabase", () => {
     expect(tool).not.toHaveProperty("supportedDataTypes");
     expect(db.plugin("patchwork:datatype", "dt")).toBeDefined();
     expect(db.plugin("patchwork:dataType", "dt")).toBeUndefined();
+    expect(db.plugin("custom:widget", "CaseSensitiveId")).toBeDefined();
   });
 
   it("load imports a manifest export against base, once", async () => {
@@ -255,12 +257,12 @@ describe("PackageDatabase", () => {
       plugins: [
         { type: "t", id: "y", load: async () => "wrong id" },
         { type: "u", id: "x", load: async () => "wrong type" },
-        { type: "t", id: "x", load: async () => "right" },
+        { type: "T", id: "x", load: async () => "right" },
       ],
     }));
     const db = new PackageDatabase({ importModule });
     db.add(
-      entry("a", [{ type: "t", id: "x" }], {
+      entry("a", [{ type: "T", id: "x" }], {
         base: "https://x.test/p/",
         packageJson: { main: "index.js" },
       }),
