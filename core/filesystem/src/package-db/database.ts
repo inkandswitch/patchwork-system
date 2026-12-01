@@ -72,7 +72,7 @@ export class PackageDatabase {
     const entry: PackageEntry = {
       ...rest,
       plugins,
-      addedBy: adders(previous && sameVersion ? [...previous.addedBy] : []),
+      addedBy: adders(previous ? [...previous.addedBy] : []),
       addedAt: Date.now(),
     };
     this.#entries.delete(entry.key);
