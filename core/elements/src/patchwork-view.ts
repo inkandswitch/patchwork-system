@@ -412,7 +412,11 @@ export function registerPatchworkViewElement(
         const removeReplacedListener = packages.on("replaced", loadAdded);
 
         const removeLoadedListener = packages.on("loaded", async (loaded) => {
-          if (loaded.type !== COMPONENT || loaded.id !== this.component) return;
+          if (
+            loaded.type !== COMPONENT ||
+            loaded.id !== this.component ||
+            packages.plugin(COMPONENT, loaded.id)?.package !== loaded.package
+          ) return;
 
           if (this.#state == "unable" || this.#state == "initializing") {
             this.#queueRender();
