@@ -54,7 +54,7 @@ export class PackageDatabase {
     const { addedBy, ...rest } = input;
     const adders = (list: AddedBy[]) =>
       Array.isArray(addedBy) ? [...addedBy] : mergeAddedBy(list, addedBy);
-    const plugins = rest.plugins.map(rename);
+    const plugins = normalizePlugins(rest.plugins);
     const previous = this.#entries.get(rest.key);
     const sameVersion = previous?.version === rest.version;
     // Only an add of exactly what's there is merged into it. An automerge url
@@ -213,7 +213,7 @@ export class PackageDatabase {
     const hydrated = (hydrate ? await readCurrent(db) : [])
       .filter((entry) => !this.#entries.has(entry.key))
       .sort((a, b) => a.addedAt - b.addedAt)
-      .map((entry) => ({ ...entry, plugins: entry.plugins.map(rename) }));
+      .map((entry) => ({ ...entry, plugins: normalizePlugins(entry.plugins) }));
     // Saved entries are older than what was added meanwhile.
     const before = [...this.#entries.values()];
     this.#entries = new Map(
@@ -305,6 +305,19 @@ function mergeAddedBy(list: AddedBy[], addedBy: AddedBy): AddedBy[] {
   if (i === -1) list.push(addedBy);
   else list[i] = addedBy;
   return list;
+}
+
+function normalizePlugins(plugins: LivePlugin[]): LivePlugin[] {
+  const seen = new Set<string>();
+  return plugins.map(rename).filter((plugin) => {
+    const key = JSON.stringify([plugin.type, plugin.id]);
+    if (!seen.has(key)) {
+      seen.add(key);
+      return true;
+    }
+    console.warn(`Duplicate plugin "${plugin.type}:${plugin.id}"; keeping the first`);
+    return false;
+  });
 }
 
 // Legacy names, and functions that can't be saved, which aren't supported.

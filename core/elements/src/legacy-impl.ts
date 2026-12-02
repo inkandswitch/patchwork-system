@@ -72,7 +72,8 @@ function isWildcardOnlyMatch(
   const datatypes = tool.supportedDatatypes;
   const list = datatypes === "*" ? ["*"] : (datatypes ?? []);
   return list.includes("*") &&
-    (type === undefined || !list.some((id) => id.toLowerCase() === type.toLowerCase()));
+    (type === undefined || !list.some((id) =>
+      typeof id === "string" && id.toLowerCase() === type.toLowerCase()));
 }
 
 /**
@@ -225,7 +226,8 @@ const supports = (tool: Supports, type: string) => {
   const supported = tool.supportedDatatypes;
   return (
     supported === "*" ||
-    (Array.isArray(supported) && supported.some((id) => id.toLowerCase() === type.toLowerCase())) ||
+    (Array.isArray(supported) && supported.some((id) =>
+      typeof id === "string" && id.toLowerCase() === type.toLowerCase())) ||
     !!supported?.includes("*")
   );
 };
@@ -1335,7 +1337,8 @@ export class LegacyImpl {
       const supported = p.supportedDatatypes;
       return (
         !!type && Array.isArray(supported) &&
-        supported.some((id) => id !== "*" && id.toLowerCase() === type.toLowerCase())
+        supported.some((id) => typeof id === "string" && id !== "*" &&
+          id.toLowerCase() === type.toLowerCase())
       );
     })?.id;
   }

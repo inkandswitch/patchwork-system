@@ -23,6 +23,24 @@ function entry(
 }
 
 describe("PackageDatabase", () => {
+  it("keeps the first case-colliding ID within a type", async () => {
+    const db = new PackageDatabase();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      db.add(entry("a", [
+        { type: "t", id: "Thing", load: async () => "first" },
+        { type: "t", id: "THING", load: async () => "second" },
+        { type: "other", id: "Thing", load: async () => "other" },
+      ]));
+      expect(db.plugins("t").map((p) => p.id)).toEqual(["thing"]);
+      expect(await db.load(db.plugin("t", "thing")!)).toBe("first");
+      expect(await db.load(db.plugin("other", "THING")!)).toBe("other");
+      expect(warn).toHaveBeenCalledOnce();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("normalizes IDs and resolves mixed-case lookups to the newest package", () => {
     const db = new PackageDatabase();
     db.add(entry("a", [{ type: "t", id: "Thing" }]));

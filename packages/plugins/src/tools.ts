@@ -62,11 +62,13 @@ export type LegacyEditorProps = { docUrl: AutomergeUrl };
 
 /** @deprecated Use `toolsForType` from `@inkandswitch/patchwork-elements`. */
 export function getSupportedToolsForType(type: string): LoadedTool[] {
+  type = type.toLowerCase();
   const plugins = getRegistry<ToolDescription>("patchwork:tool").filter(
     (desc) => {
       return (
-        desc.supportedDatatypes?.includes(type) ||
-        desc.supportedDatatypes?.includes("*")
+        [desc.supportedDatatypes].flat().some(
+          (id) => typeof id === "string" && (id === "*" || id.toLowerCase() === type)
+        )
       );
     }
   );
@@ -117,8 +119,12 @@ const sortPlugins = <
 
     const aHasWildcard = aArray.includes("*");
     const bHasWildcard = bArray.includes("*");
-    const aHasMatch = aArray.includes(matchValue);
-    const bHasMatch = bArray.includes(matchValue);
+    const aHasMatch = aArray.some((id) =>
+      typeof id === "string" && id.toLowerCase() === matchValue.toLowerCase()
+    );
+    const bHasMatch = bArray.some((id) =>
+      typeof id === "string" && id.toLowerCase() === matchValue.toLowerCase()
+    );
 
     // Specific matches come first
     if (aHasMatch && !bHasMatch) return -1;

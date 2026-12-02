@@ -7,6 +7,7 @@ import {
 import { packages, sourceOf } from "@inkandswitch/patchwork-filesystem";
 import { describe, expect, it } from "vitest";
 import { PluginRegistry } from "../src/registry/registry.js";
+import { getFallbackTool, getSupportedToolsForType } from "../src/tools.js";
 import {
   getRegistry,
   registerPlugins,
@@ -27,6 +28,21 @@ const plugin = (type: string, id: string) =>
   ({ type, id, name: id, load: async () => ({}) }) as any;
 
 describe("registerPlugins and unregisterPlugins", () => {
+  it("legacy tool selection matches datatype IDs regardless of case", () => {
+    const url = "https://example.test/legacy-case.js";
+    registerPlugins([
+      { ...plugin("patchwork:tool", "wild"), supportedDatatypes: "*" },
+      { ...plugin("patchwork:tool", "specific"), supportedDatatypes: ["Mixed-Type", 1] },
+    ], url);
+    try {
+      expect(getSupportedToolsForType("MIXED-TYPE").map((p) => p.id))
+        .toEqual(expect.arrayContaining(["specific", "wild"]));
+      expect(getFallbackTool({ "@patchwork": { type: "mixed-type" } })?.id).toBe("specific");
+    } finally {
+      packages.remove(sourceOf(url)!);
+    }
+  });
+
   it("normalizes IDs across registration, lookup, loading, and removal", async () => {
     const registry = getRegistry("test:mixed-id");
     const url = "https://example.test/mixed-id.js";

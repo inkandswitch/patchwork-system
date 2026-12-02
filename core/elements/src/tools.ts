@@ -60,7 +60,9 @@ export function defaultTool(doc: HasPatchworkMetadata): ToolView | undefined {
   const type = getType(doc)?.toLowerCase();
   if (!type) return undefined;
   const score = (tool: ToolView) => {
-    const supported = [tool.supportedDatatypes].flat().map((id) => id?.toLowerCase());
+    const supported = [tool.supportedDatatypes].flat().map((id) =>
+      typeof id === "string" ? id.toLowerCase() : id
+    );
     return (
       (supported.includes(type) ? 0 : 2) + (supported.includes("*") ? 1 : 0)
     );

@@ -195,7 +195,7 @@ it("selects tools and datatypes independently of ID casing", () => {
   addPackage("test://mixed-tool", [{
     id: "Mixed-Tool",
     type: "patchwork:tool",
-    supportedDatatypes: ["Mixed-Type"],
+    supportedDatatypes: ["Mixed-Type", 1],
   }]);
   expect(tool("MIXED-TOOL")?.id).toBe("mixed-tool");
   expect(toolsForType("mixed-type").map((view) => view.id)).toContain("mixed-tool");
