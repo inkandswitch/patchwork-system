@@ -268,8 +268,12 @@ async function importFromPackage(
     return {
       ...mod,
       plugins: mod.plugins.map((plugin: any) =>
-        typeof plugin?.type === "string"
-          ? { ...plugin, type: plugin.type.toLowerCase() }
+        plugin && typeof plugin === "object"
+          ? {
+            ...plugin,
+            type: typeof plugin.type === "string" ? plugin.type.toLowerCase() : plugin.type,
+            id: typeof plugin.id === "string" ? plugin.id.toLowerCase() : plugin.id,
+          }
           : plugin
       ),
     };
@@ -363,7 +367,7 @@ export function pluginsFromManifest(
           plugins.push({
             ...description,
             type: pluginType,
-            id,
+            id: id.toLowerCase(),
             load: () => Promise.reject(error),
           });
           continue;
@@ -379,7 +383,7 @@ export function pluginsFromManifest(
       plugins.push({
         ...description,
         type: pluginType,
-        id,
+        id: id.toLowerCase(),
         load,
       });
     }
@@ -409,7 +413,8 @@ export async function importPluginFromPackage(
   const plugins: any[] = Array.isArray(mod?.plugins) ? mod.plugins : [];
   const plugin = plugins.find(
     (p) => typeof p?.type === "string" &&
-      p.type.toLowerCase() === pluginType.toLowerCase() && p?.id === pluginId,
+      p.type.toLowerCase() === pluginType.toLowerCase() &&
+      typeof p.id === "string" && p.id.toLowerCase() === pluginId.toLowerCase(),
   );
   if (!plugin) {
     throw new Error(

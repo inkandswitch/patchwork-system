@@ -20,6 +20,7 @@ vi.mock("@inkandswitch/patchwork-filesystem", async (importOriginal) => ({
 }));
 
 import { registerPatchworkViewElement } from "../src/patchwork-view.js";
+import { defaultTool, tool, toolsForType } from "../src/tools.js";
 
 // The database is global, so each test takes out what it added: otherwise a
 // previous test's wildcard tool would be the one a later default picks.
@@ -175,6 +176,30 @@ describe("patchwork-view (component mode)", () => {
     a.append(view);
     await vi.waitFor(() => expect(mounts).toBe(1));
   });
+
+  it("loads a component referenced with mixed-case ID", async () => {
+    let mounts = 0;
+    addPackage("test://mixed-component", [{
+      id: "Mixed-Component",
+      type: "patchwork:component",
+      load: async () => () => { mounts++; return () => {}; },
+    }]);
+    const view = document.createElement("patchwork-view");
+    view.setAttribute("component", "MIXED-COMPONENT");
+    a.append(view);
+    await vi.waitFor(() => expect(mounts).toBe(1));
+  });
+});
+
+it("selects tools and datatypes independently of ID casing", () => {
+  addPackage("test://mixed-tool", [{
+    id: "Mixed-Tool",
+    type: "patchwork:tool",
+    supportedDatatypes: ["Mixed-Type"],
+  }]);
+  expect(tool("MIXED-TOOL")?.id).toBe("mixed-tool");
+  expect(toolsForType("mixed-type").map((view) => view.id)).toContain("mixed-tool");
+  expect(defaultTool({ "@patchwork": { type: "MIXED-TYPE" } })?.id).toBe("mixed-tool");
 });
 
 // A `supportedDatatypes: "*"` tool (the raw viewer) matches every doc, so it is
@@ -760,6 +785,16 @@ describe("patchwork-view (legacy mode)", () => {
       );
       await vi.waitFor(() => expect(live()).toHaveLength(1));
       expect(live()[0].toolId).toBe("made");
+    });
+
+    it("matches a mixed-case package tool ID and datatype", async () => {
+      servePackage({ "Mixed-Tool": ["Mixed-Type"] });
+      mountWith(
+        { "@patchwork": { type: "MIXED-TYPE" } },
+        { "tool-id": "MIXED-TOOL", "package-url": "http://example.invalid/mixed/" }
+      );
+      await vi.waitFor(() => expect(live()).toHaveLength(1));
+      expect(live()[0].toolId).toBe("Mixed-Tool");
     });
 
     it("names the type when the package has no tool for it", async () => {

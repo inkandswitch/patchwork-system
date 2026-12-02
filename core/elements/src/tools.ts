@@ -42,10 +42,12 @@ export function tools(): ToolView[] {
 
 /** The tools that open `type`, made for it or for anything. */
 export function toolsForType(type: string): ToolView[] {
+  type = type.toLowerCase();
   return tools().filter(
     (tool) =>
-      tool.supportedDatatypes?.includes(type) ||
-      tool.supportedDatatypes?.includes("*")
+      [tool.supportedDatatypes].flat().some(
+        (id) => typeof id === "string" && (id === "*" || id.toLowerCase() === type)
+      )
   );
 }
 
@@ -55,10 +57,10 @@ export function toolsForType(type: string): ToolView[] {
  * list added, so some JS registering a tool doesn't take over a datatype.
  */
 export function defaultTool(doc: HasPatchworkMetadata): ToolView | undefined {
-  const type = getType(doc);
+  const type = getType(doc)?.toLowerCase();
   if (!type) return undefined;
   const score = (tool: ToolView) => {
-    const supported = [tool.supportedDatatypes].flat();
+    const supported = [tool.supportedDatatypes].flat().map((id) => id?.toLowerCase());
     return (
       (supported.includes(type) ? 0 : 2) + (supported.includes("*") ? 1 : 0)
     );

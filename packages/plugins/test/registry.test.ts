@@ -27,6 +27,27 @@ const plugin = (type: string, id: string) =>
   ({ type, id, name: id, load: async () => ({}) }) as any;
 
 describe("registerPlugins and unregisterPlugins", () => {
+  it("normalizes IDs across registration, lookup, loading, and removal", async () => {
+    const registry = getRegistry("test:mixed-id");
+    const url = "https://example.test/mixed-id.js";
+    registry.register(plugin("test:mixed-id", "Thing"), url);
+    registry.register(plugin("test:mixed-id", "THING"), url);
+    expect(packages.get(sourceOf(url)!)?.plugins.map((p) => p.id)).toEqual(["thing"]);
+    expect(registry.get("ThInG")?.id).toBe("thing");
+    expect((await registry.load("THING"))?.id).toBe("thing");
+    expect(registry.remove("THING")).toBe(true);
+    expect(registry.has("thing")).toBe(false);
+  });
+
+  it("wakes loadWhenReady for a mixed-case ID", async () => {
+    const registry = getRegistry("test:wait-mixed-id");
+    const pending = registry.loadWhenReady("THING");
+    const url = "https://example.test/wait-mixed-id.js";
+    registry.register(plugin("test:wait-mixed-id", "Thing"), url);
+    expect((await pending).id).toBe("thing");
+    packages.remove(sourceOf(url)!);
+  });
+
   it("uses one registry for mixed-case types and replaces a matching plugin", () => {
     const url = "https://example.test/case.js";
     const registry = getRegistry("TEST:MixedCase");

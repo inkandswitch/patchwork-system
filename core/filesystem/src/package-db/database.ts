@@ -154,6 +154,7 @@ export class PackageDatabase {
    * a `<patchwork-view package-url>` added.
    */
   plugin(type: string, id: string): PluginView | undefined {
+    id = id.toLowerCase();
     const entries = this.all();
     let fallback: PluginView | undefined;
     for (let i = entries.length - 1; i >= 0; i--) {
@@ -313,6 +314,7 @@ function rename(plugin: LivePlugin): LivePlugin {
     renamed.supportedDatatypes ??= supportedDataTypes;
   }
   renamed.type = renamed.type.toLowerCase();
+  renamed.id = renamed.id.toLowerCase();
   for (const [name, value] of Object.entries(renamed)) {
     if (typeof value !== "function" || name === "load" || name === "module") {
       continue;

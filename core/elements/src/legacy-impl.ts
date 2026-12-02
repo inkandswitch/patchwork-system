@@ -71,7 +71,8 @@ function isWildcardOnlyMatch(
 ): boolean {
   const datatypes = tool.supportedDatatypes;
   const list = datatypes === "*" ? ["*"] : (datatypes ?? []);
-  return list.includes("*") && (type === undefined || !list.includes(type));
+  return list.includes("*") &&
+    (type === undefined || !list.some((id) => id.toLowerCase() === type.toLowerCase()));
 }
 
 /**
@@ -111,9 +112,9 @@ function otherTools(doc: HasPatchworkMetadata | undefined, except: string): Anyt
     (t) =>
       !t.unlisted &&
       !t.forTitleBar &&
-      t.id !== except &&
+      t.id !== except.toLowerCase() &&
       (isWildcardOnlyMatch(t, undefined) ||
-        (!!type && !!t.supportedDatatypes?.includes(type))) &&
+        (!!type && supports(t, type))) &&
       isNewest(t)
   );
   const sameKind = others.filter((tool) => tool.tags?.some((tag) => kinds.includes(tag)));
@@ -224,7 +225,7 @@ const supports = (tool: Supports, type: string) => {
   const supported = tool.supportedDatatypes;
   return (
     supported === "*" ||
-    !!supported?.includes(type) ||
+    (Array.isArray(supported) && supported.some((id) => id.toLowerCase() === type.toLowerCase())) ||
     !!supported?.includes("*")
   );
 };
@@ -259,7 +260,7 @@ async function loadPackageTool(
     (plugin) => plugin?.type === "patchwork:tool"
   );
   const tool = toolId
-    ? tools.find((t) => t.id === toolId)
+    ? tools.find((t) => t.id?.toLowerCase() === toolId.toLowerCase())
     : type
       ? (tools.find((t) => supports(t, type) && !isWildcardOnlyMatch(t, type)) ??
         tools.find((t) => supports(t, type)))
@@ -557,7 +558,7 @@ export class LegacyImpl {
 
   /** The tool asked for: picked from a card, or by `tool-id`. */
   #chosenToolId(): string | null {
-    return this.#peekToolId || this.#toolId;
+    return (this.#peekToolId || this.#toolId)?.toLowerCase() ?? null;
   }
 
   // Every remount goes through `#init`, which a disposed impl refuses, so one
@@ -780,7 +781,7 @@ export class LegacyImpl {
     if (!supported) return false;
     if (supported === "*" || supported.includes("*")) return true;
     const type = this.#handle ? getType(this.#handle.doc()) : undefined;
-    return type != null && supported.includes(type);
+    return type != null && supports(added, type);
   }
 
   async #runTeardown(): Promise<void> {
@@ -1330,10 +1331,11 @@ export class LegacyImpl {
     const type = this.#handle ? getType(this.#handle.doc()) : undefined;
     return (plugins as (PackagePlugin | null)[]).find((p) => {
       if (p?.type !== "patchwork:tool") return false;
-      if (chosen) return p.id === chosen;
+      if (chosen) return p.id?.toLowerCase() === chosen;
       const supported = p.supportedDatatypes;
       return (
-        !!type && !!supported && supported !== "*" && supported.includes(type)
+        !!type && Array.isArray(supported) &&
+        supported.some((id) => id !== "*" && id.toLowerCase() === type.toLowerCase())
       );
     })?.id;
   }

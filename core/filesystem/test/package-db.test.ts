@@ -23,6 +23,17 @@ function entry(
 }
 
 describe("PackageDatabase", () => {
+  it("normalizes IDs and resolves mixed-case lookups to the newest package", () => {
+    const db = new PackageDatabase();
+    db.add(entry("a", [{ type: "t", id: "Thing" }]));
+    const newest = db.add(entry("b", [{ type: "t", id: "THING" }], {
+      key: "https://x.test/other/",
+      importUrl: "https://x.test/other/",
+    }));
+    expect(db.plugins("t").map((p) => p.id)).toEqual(["thing", "thing"]);
+    expect(db.plugin("t", "ThInG")?.package).toBe(newest);
+  });
+
   it("add fires added, then replaced for a new version, synchronously", () => {
     const db = new PackageDatabase();
     const events: string[] = [];

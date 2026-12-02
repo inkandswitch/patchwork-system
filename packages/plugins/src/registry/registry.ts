@@ -106,9 +106,10 @@ export class PluginRegistry<D extends PluginDescription, I = any> {
    */
   register(plugin: LoadablePlugin<D, I>, importUrl: string) {
     const type = (this.#type ??= plugin.type.toLowerCase());
+    const id = plugin.id.toLowerCase();
     const url = importUrl || plugin.importUrl || "";
     const key = sourceOf(url)!;
-    const existing = this.#views().get(plugin.id);
+    const existing = this.#views().get(id);
     if (existing && sourceOf(existing.importUrl) !== key) {
       console.warn(
         `overriding "${plugin.id}" provided by "${existing.importUrl}" with new plugin provided by "${url}"`
@@ -116,7 +117,7 @@ export class PluginRegistry<D extends PluginDescription, I = any> {
     }
     const entry = packages.get(key);
     const others = (entry?.plugins ?? []).filter(
-      (p) => !(p.type === type && p.id === plugin.id)
+      (p) => !(p.type === type && p.id === id)
     );
     const sameVersion = entry?.importUrl === url;
     // The plugin is live, so this is never merged into the entry it replaces.
@@ -129,14 +130,14 @@ export class PluginRegistry<D extends PluginDescription, I = any> {
       packageJson: sameVersion ? entry.packageJson : undefined,
       plugins: [
         ...others,
-        { ...plugin, type, importUrl: url } as unknown as LivePlugin,
+        { ...plugin, type, id, importUrl: url } as unknown as LivePlugin,
       ],
       addedBy: { by: "js", url, stack: new Error().stack ?? "" },
     });
   }
 
   get(id: string): Plugin<D, I> | undefined {
-    return this.#views().get(id) as Plugin<D, I> | undefined;
+    return this.#views().get(id.toLowerCase()) as Plugin<D, I> | undefined;
   }
 
   all(): Plugin<D, I>[] {
@@ -154,6 +155,7 @@ export class PluginRegistry<D extends PluginDescription, I = any> {
    * which ships with the `patchwork-frame` bundle).
    */
   async loadWhenReady(id: string): Promise<LoadedPlugin<D, I>> {
+    id = id.toLowerCase();
     for (;;) {
       const loaded = await this.load(id);
       if (loaded) return loaded;
@@ -176,6 +178,7 @@ export class PluginRegistry<D extends PluginDescription, I = any> {
   }
 
   async load(id: string): Promise<LoadedPlugin<D, I> | undefined> {
+    id = id.toLowerCase();
     const view = this.#views().get(id);
     if (!view) {
       log(`Plugin not registered: ${id}`);
@@ -237,6 +240,7 @@ export class PluginRegistry<D extends PluginDescription, I = any> {
    * if it wasn't registered.
    */
   remove(id: string): boolean {
+    id = id.toLowerCase();
     const entry = this.#views().get(id)?.package;
     if (!entry) return false;
     const plugins = entry.plugins.filter(
@@ -254,12 +258,12 @@ export class PluginRegistry<D extends PluginDescription, I = any> {
   }
 
   isLoading(id: string): boolean {
-    const view = this.#views().get(id);
+    const view = this.#views().get(id.toLowerCase());
     return view ? packages.isLoading(view) : false;
   }
 
   has(id: string): boolean {
-    return this.#views().has(id);
+    return this.#views().has(id.toLowerCase());
   }
 
   /** Subscribe to plugin events. Returns an unsubscribe function. */

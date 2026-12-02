@@ -20,7 +20,7 @@ let n = 0;
 const name = () => `patchwork-packages test-${n++}`;
 
 describe("saved package database", () => {
-  it("normalizes and persists types from older saved entries", async () => {
+  it("normalizes and persists types and IDs from older saved entries", async () => {
     const dbName = name();
     const saved = await openSaved(dbName);
     await writeCurrent(saved, {
@@ -34,8 +34,10 @@ describe("saved package database", () => {
     database.on("added", added);
     await database.open(dbName);
     expect(database.plugin("patchwork:datatype", "Data")).toBeDefined();
+    expect(database.plugin("patchwork:datatype", "data")?.id).toBe("data");
     expect(added.mock.calls[0][0].plugins[0].type).toBe("patchwork:datatype");
     expect((await readCurrent(saved))[0].plugins[0].type).toBe("patchwork:datatype");
+    expect((await readCurrent(saved))[0].plugins[0].id).toBe("data");
     saved.close();
   });
   it("an opened database comes back on the next open", async () => {

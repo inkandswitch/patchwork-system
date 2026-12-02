@@ -49,25 +49,27 @@ afterEach(() => {
 });
 
 describe("patchwork.plugins in package.json", () => {
-  it("normalizes mixed-case manifest types while retaining their export paths", () => {
+  it("normalizes mixed-case manifest types and IDs while retaining their export paths", () => {
     const pkg = {
       exports: { "./thing": "./thing.js" },
       patchwork: {
         plugins: {
           "Patchwork:DataType": { Data: { export: "./thing" } },
           "CUSTOM:Widget": { Thing: { export: "./thing" } },
+          "invalid:type": null,
+          "invalid:list": [],
         },
       },
     };
     expect(pluginsFromManifest(pkg, fixtureBase).map(({ type, id }) => [type, id]))
-      .toEqual([["patchwork:datatype", "Data"], ["custom:widget", "Thing"]]);
+      .toEqual([["patchwork:datatype", "data"], ["custom:widget", "thing"]]);
     expect(pluginRecords([], pkg, fixtureBase)).toEqual([
-      { type: "patchwork:datatype", id: "Data", export: "./thing" },
-      { type: "custom:widget", id: "Thing", export: "./thing" },
+      { type: "patchwork:datatype", id: "data", export: "./thing" },
+      { type: "custom:widget", id: "thing", export: "./thing" },
     ]);
   });
 
-  it("normalizes entry-point types and loads the matching plugin", async () => {
+  it("normalizes entry-point types and IDs and loads the matching plugin", async () => {
     const implementation = { init: true };
     const importer = vi.fn(async () => ({
       plugins: [
@@ -80,12 +82,13 @@ describe("patchwork.plugins in package.json", () => {
     expect(mod.plugins.map((p: any) => p.type)).toEqual([
       "patchwork:datatype", "custom:widget",
     ]);
+    expect(mod.plugins.map((p: any) => p.id)).toEqual(["data", "data"]);
     await expect(importPluginFromPackage(url, "PATCHWORK:datatype", "Data", ".", undefined, importer))
       .resolves.toBe(implementation);
     await expect(importPluginFromPackage(url, "custom:widget", "Data", ".", undefined, importer))
       .resolves.toBe("widget");
     await expect(importPluginFromPackage(url, "custom:widget", "data", ".", undefined, importer))
-      .rejects.toThrow("No plugin");
+      .resolves.toBe("widget");
   });
 
   it("lists the plugins from package.json without importing the entry point", async () => {

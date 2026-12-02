@@ -414,7 +414,7 @@ export function registerPatchworkViewElement(
         const removeLoadedListener = packages.on("loaded", async (loaded) => {
           if (
             loaded.type !== COMPONENT ||
-            loaded.id !== this.component ||
+            loaded.id !== this.component?.toLowerCase() ||
             packages.plugin(COMPONENT, loaded.id)?.package !== loaded.package
           ) return;
 
