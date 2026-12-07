@@ -185,6 +185,7 @@ describe("registerPlugins and unregisterPlugins", () => {
     registerPlugins([], at(ID, v2));
 
     expect(registry.get("shared")?.importUrl).toBe(at(OTHER, v1));
+    unregisterPlugins(`automerge:${ID}`);
     unregisterPlugins(`automerge:${OTHER}`);
   });
 });
