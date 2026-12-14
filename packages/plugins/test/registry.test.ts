@@ -13,6 +13,7 @@ import {
   registerPlugins,
   unregisterPlugins,
 } from "../src/registry/index.js";
+import { isLoadablePlugin, isLoadedPlugin } from "../src/registry/guards.js";
 
 const ID = "2uZrhZ7G2NJxryZSMWSdDNFCke8C";
 const OTHER = "4NMNnkMhL8jXrdJ9jamS58PAVdXu";
@@ -290,6 +291,47 @@ describe("the registry over the package database", () => {
     expect(getRegistry(type).has("a")).toBe(true);
     expect(getRegistry(type).get("a")?.importUrl).toBe(url);
     packages.remove(sourceOf(url)!);
+  });
+
+  it("exposes database-backed plugins as loadable to legacy consumers", async () => {
+    const type = "test:legacy-loadable";
+    const url = `data:text/javascript,${encodeURIComponent(
+      `export const plugins = ["a", "b"].map(id => ({ type: "${type}", id, load: async () => ({ value: 42 }) }))`
+    )}`;
+    const key = sourceOf(url)!;
+    const registry = getRegistry(type);
+    const registered: ReturnType<typeof registry.all> = [];
+    const off = registry.on("registered", (view) => registered.push(view));
+    try {
+      packages.add({
+        key,
+        version: "1",
+        importUrl: url,
+        plugins: ["a", "b"].map((id) => ({ type, id, name: id })),
+        addedBy: { by: "package-list", entry: url },
+      });
+
+      for (const view of [
+        registered[0],
+        registry.get("a"),
+        registry.all()[0],
+        registry.filter(() => true)[0],
+      ]) {
+        expect(isLoadablePlugin(view)).toBe(true);
+      }
+      expect((await registry.load("a"))?.module).toEqual({ value: 42 });
+      expect(isLoadedPlugin(registry.get("a"))).toBe(true);
+
+      const view = registry.get("b")!;
+      if (!isLoadablePlugin(view) || !("load" in view)) {
+        throw new Error("not loadable");
+      }
+      expect(await view.load()).toEqual({ value: 42 });
+      expect(isLoadedPlugin(registry.get("b"))).toBe(true);
+    } finally {
+      off();
+      packages.remove(key);
+    }
   });
 
   it("remove takes one plugin out of a js package", () => {

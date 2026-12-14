@@ -64,7 +64,7 @@ export class PluginRegistry<D extends PluginDescription, I = any> {
     if (!ids.length && !dropped.length) return;
     for (const view of packages.plugins(this.#type!)) {
       if (view.package === entry && this.#wins(view)) {
-        this.#events.emit("registered", view as unknown as Plugin<D, I>);
+        this.#events.emit("registered", this.#legacy(view));
       }
     }
     this.#dropped(dropped);
@@ -76,7 +76,7 @@ export class PluginRegistry<D extends PluginDescription, I = any> {
     const views = this.#views();
     for (const id of ids) {
       const view = views.get(id);
-      if (view) this.#events.emit("registered", view as unknown as Plugin<D, I>);
+      if (view) this.#events.emit("registered", this.#legacy(view));
       else this.#events.emit("removed", id);
     }
   }
@@ -98,6 +98,20 @@ export class PluginRegistry<D extends PluginDescription, I = any> {
   // A plugin another package's copy of its id shadows isn't this registry's.
   #wins(view: PluginView): boolean {
     return packages.plugin(this.#type!, view.id)?.package === view.package;
+  }
+
+  #legacy(view: PluginView): Plugin<D, I> {
+    if (
+      !("module" in view) &&
+      typeof view.load !== "function" &&
+      typeof view.import !== "string"
+    ) {
+      return {
+        ...view,
+        load: () => packages.load(view),
+      } as unknown as Plugin<D, I>;
+    }
+    return view as unknown as Plugin<D, I>;
   }
 
   /**
@@ -137,11 +151,12 @@ export class PluginRegistry<D extends PluginDescription, I = any> {
   }
 
   get(id: string): Plugin<D, I> | undefined {
-    return this.#views().get(id.toLowerCase()) as Plugin<D, I> | undefined;
+    const view = this.#views().get(id.toLowerCase());
+    return view && this.#legacy(view);
   }
 
   all(): Plugin<D, I>[] {
-    return [...this.#views().values()] as unknown as Plugin<D, I>[];
+    return [...this.#views().values()].map((view) => this.#legacy(view));
   }
 
   filter(filter: (plugin: Plugin<D, I>) => boolean): Plugin<D, I>[] {
