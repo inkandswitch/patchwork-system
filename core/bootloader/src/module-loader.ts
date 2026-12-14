@@ -115,7 +115,7 @@ function discoverDescriptors(urlAtHeads: string): Promise<Descriptor[]> {
 
 export async function importAutomergePackageViaWorker(
   url: string
-): Promise<ImportedPackage> {
+): Promise<ImportedPackage & { plugins: Descriptor[] }> {
   const pkg = await readPackageJson(url);
   if (pkg && hasPluginManifest(pkg.packageJson)) {
     return {
