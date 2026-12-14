@@ -634,7 +634,7 @@ export class LegacyImpl {
           (this.#state == "fallback" && isFallbackTool)
         ) {
           // a new version of its package
-          if (view.importUrl !== this.#tool?.importUrl) {
+          if (view.package !== this.#tool?.package) {
             await this.#restart();
           }
         }
