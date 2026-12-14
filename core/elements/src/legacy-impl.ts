@@ -71,9 +71,14 @@ function isWildcardOnlyMatch(
 ): boolean {
   const datatypes = tool.supportedDatatypes;
   const list = datatypes === "*" ? ["*"] : (datatypes ?? []);
-  return list.includes("*") &&
-    (type === undefined || !list.some((id) =>
-      typeof id === "string" && id.toLowerCase() === type.toLowerCase()));
+  return (
+    list.includes("*") &&
+    (type === undefined ||
+      !list.some(
+        (id) =>
+          typeof id === "string" && id.toLowerCase() === type.toLowerCase()
+      ))
+  );
 }
 
 /**
@@ -93,10 +98,14 @@ function anythingTool(): Anything | undefined {
  * isn't registered has no tags to go by, but an account that names it as its
  * frame says it's a frame.
  */
-function toolKinds(toolId: string, doc: HasPatchworkMetadata | undefined): string[] {
+function toolKinds(
+  toolId: string,
+  doc: HasPatchworkMetadata | undefined
+): string[] {
   const tags = tool(toolId)?.tags;
   if (tags?.length) return tags;
-  const frameToolId = (doc as { frameToolId?: unknown } | undefined)?.frameToolId;
+  const frameToolId = (doc as { frameToolId?: unknown } | undefined)
+    ?.frameToolId;
   const type = doc ? getType(doc) : undefined;
   return type === "account" && frameToolId === toolId ? ["frame-tool"] : [];
 }
@@ -106,7 +115,10 @@ function toolKinds(toolId: string, doc: HasPatchworkMetadata | undefined): strin
  * `except` is, when there are any of those (another frame for a frame);
  * otherwise the datatype's own first, then ones that open anything.
  */
-function otherTools(doc: HasPatchworkMetadata | undefined, except: string): Anything[] {
+function otherTools(
+  doc: HasPatchworkMetadata | undefined,
+  except: string
+): Anything[] {
   const type = doc ? getType(doc) : undefined;
   const kinds = toolKinds(except, doc);
   let others = tools().filter(
@@ -114,15 +126,17 @@ function otherTools(doc: HasPatchworkMetadata | undefined, except: string): Anyt
       !t.unlisted &&
       !t.forTitleBar &&
       t.id !== except.toLowerCase() &&
-      (isWildcardOnlyMatch(t, undefined) ||
-        (!!type && supports(t, type))) &&
+      (isWildcardOnlyMatch(t, undefined) || (!!type && supports(t, type))) &&
       isNewest(t)
   );
-  const sameKind = others.filter((tool) => tool.tags?.some((tag) => kinds.includes(tag)));
+  const sameKind = others.filter((tool) =>
+    tool.tags?.some((tag) => kinds.includes(tag))
+  );
   if (sameKind.length) others = sameKind;
   others.sort(
     (a, b) =>
-      Number(isWildcardOnlyMatch(a, type)) - Number(isWildcardOnlyMatch(b, type))
+      Number(isWildcardOnlyMatch(a, type)) -
+      Number(isWildcardOnlyMatch(b, type))
   );
   return others.map((tool) => ({ id: tool.id, name: tool.name ?? tool.id }));
 }
@@ -226,8 +240,11 @@ const supports = (tool: Supports, type: string) => {
   const supported = tool.supportedDatatypes;
   return (
     supported === "*" ||
-    (Array.isArray(supported) && supported.some((id) =>
-      typeof id === "string" && id.toLowerCase() === type.toLowerCase())) ||
+    (Array.isArray(supported) &&
+      supported.some(
+        (id) =>
+          typeof id === "string" && id.toLowerCase() === type.toLowerCase()
+      )) ||
     !!supported?.includes("*")
   );
 };
@@ -264,8 +281,9 @@ async function loadPackageTool(
   const tool = toolId
     ? tools.find((t) => t.id?.toLowerCase() === toolId.toLowerCase())
     : type
-      ? (tools.find((t) => supports(t, type) && !isWildcardOnlyMatch(t, type)) ??
-        tools.find((t) => supports(t, type)))
+      ? (tools.find(
+          (t) => supports(t, type) && !isWildcardOnlyMatch(t, type)
+        ) ?? tools.find((t) => supports(t, type)))
       : undefined;
   if (!tool?.id) {
     throw new MissingPackageToolError(
@@ -637,6 +655,10 @@ export class LegacyImpl {
           if (view.package !== this.#tool?.package) {
             await this.#restart();
           }
+
+          if (event == "removed") {
+            await this.#restart();
+          }
         }
       }
     });
@@ -839,9 +861,7 @@ export class LegacyImpl {
   // until their own cleanup runs, hence the in-flight check.
   #mayRender(epoch: number): boolean {
     return (
-      !this.#disposed &&
-      epoch === this.#initEpoch &&
-      !this.#teardown.pending
+      !this.#disposed && epoch === this.#initEpoch && !this.#teardown.pending
     );
   }
 
@@ -1033,7 +1053,8 @@ export class LegacyImpl {
             this.#retryingToolId = id;
             if (this.#state === State.unable) this.#queueRender();
           },
-          tools: () => otherTools(this.#handle?.doc(), this.#chosenToolId() ?? id),
+          tools: () =>
+            otherTools(this.#handle?.doc(), this.#chosenToolId() ?? id),
           onOpenWith: (id) => this.#peek(id),
         })
       );
@@ -1071,22 +1092,20 @@ export class LegacyImpl {
     const handle = this.#handle!;
     const hasMetadata = !!doc && "@patchwork" in doc;
     const anything = anythingTool();
-    this.#showCard(
-      `missing-type:${hasMetadata}:${anything?.id ?? ""}`,
-      () =>
-        missingTypeCard({
-          hasMetadata,
-          anything,
-          onPeek: (id) => this.#peek(id),
-          knownTypes: knownTypes(),
-          // the change listener sees the new type and opens it with its tool
-          onSetType: (type) =>
-            handle.change((d) => {
-              const meta = (d as Partial<HasPatchworkMetadata>)["@patchwork"];
-              if (meta && typeof meta === "object") meta.type = type;
-              else d["@patchwork"] = { type };
-            }),
-        })
+    this.#showCard(`missing-type:${hasMetadata}:${anything?.id ?? ""}`, () =>
+      missingTypeCard({
+        hasMetadata,
+        anything,
+        onPeek: (id) => this.#peek(id),
+        knownTypes: knownTypes(),
+        // the change listener sees the new type and opens it with its tool
+        onSetType: (type) =>
+          handle.change((d) => {
+            const meta = (d as Partial<HasPatchworkMetadata>)["@patchwork"];
+            if (meta && typeof meta === "object") meta.type = type;
+            else d["@patchwork"] = { type };
+          }),
+      })
     );
   }
 
@@ -1255,12 +1274,9 @@ export class LegacyImpl {
    * in flight, `failed` why the last try didn't bring a tool.
    */
   #suggestedImport():
-    | { url: string; loading: boolean; failed?: string }
-    | undefined {
+    { url: string; loading: boolean; failed?: string } | undefined {
     if (!this.#docUrl || !this.#handle) return undefined;
-    const url = presentableImportUrl(
-      getSuggestedImportUrl(this.#handle.doc())
-    );
+    const url = presentableImportUrl(getSuggestedImportUrl(this.#handle.doc()));
     if (!url) return undefined;
     return {
       url,
@@ -1336,9 +1352,14 @@ export class LegacyImpl {
       if (chosen) return p.id?.toLowerCase() === chosen;
       const supported = p.supportedDatatypes;
       return (
-        !!type && Array.isArray(supported) &&
-        supported.some((id) => typeof id === "string" && id !== "*" &&
-          id.toLowerCase() === type.toLowerCase())
+        !!type &&
+        Array.isArray(supported) &&
+        supported.some(
+          (id) =>
+            typeof id === "string" &&
+            id !== "*" &&
+            id.toLowerCase() === type.toLowerCase()
+        )
       );
     })?.id;
   }

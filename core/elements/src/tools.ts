@@ -43,10 +43,12 @@ export function tools(): ToolView[] {
 /** The tools that open `type`, made for it or for anything. */
 export function toolsForType(type: string): ToolView[] {
   type = type.toLowerCase();
-  return tools().filter(
-    (tool) =>
-      [tool.supportedDatatypes].flat().some(
-        (id) => typeof id === "string" && (id === "*" || id.toLowerCase() === type)
+  return tools().filter((tool) =>
+    [tool.supportedDatatypes]
+      .flat()
+      .some(
+        (id) =>
+          typeof id === "string" && (id === "*" || id.toLowerCase() === type)
       )
   );
 }
@@ -60,9 +62,9 @@ export function defaultTool(doc: HasPatchworkMetadata): ToolView | undefined {
   const type = getType(doc)?.toLowerCase();
   if (!type) return undefined;
   const score = (tool: ToolView) => {
-    const supported = [tool.supportedDatatypes].flat().map((id) =>
-      typeof id === "string" ? id.toLowerCase() : id
-    );
+    const supported = [tool.supportedDatatypes]
+      .flat()
+      .map((id) => (typeof id === "string" ? id.toLowerCase() : id));
     return (
       (supported.includes(type) ? 0 : 2) + (supported.includes("*") ? 1 : 0)
     );
@@ -82,22 +84,25 @@ export function defaultTool(doc: HasPatchworkMetadata): ToolView | undefined {
 
 /**
  * Calls `cb` with each tool a package brings when it's added or replaced
- * (`registered`), and with each tool once its code has loaded (`loaded`).
+ * (`registered`), with each tool once its code has loaded (`loaded`), and with
+ * each tool a removed package took away (`removed`).
  */
 export function onToolsChange(
-  cb: (event: "registered" | "loaded", view: ToolView) => void
+  cb: (event: "registered" | "loaded" | "removed", view: ToolView) => void
 ): () => void {
-  const registered = (entry: PackageEntry) => {
-    for (const view of tools()) {
-      if (view.package === entry) cb("registered", view);
-    }
-  };
+  const each =
+    (event: "registered" | "removed") => (entry: PackageEntry) => {
+      for (const view of packages.pluginsOf(entry, TOOL)) {
+        cb(event, view as ToolView);
+      }
+    };
   const offs = [
-    packages.on("added", registered),
-    packages.on("replaced", registered),
+    packages.on("added", each("registered")),
+    packages.on("replaced", each("registered")),
     packages.on("loaded", (view) => {
       if (view.type === TOOL) cb("loaded", view as ToolView);
     }),
+    packages.on("removed", each("removed")),
   ];
   return () => offs.forEach((off) => off());
 }

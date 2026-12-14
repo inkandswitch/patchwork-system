@@ -135,11 +135,17 @@ export class PackageDatabase {
   }
 
   plugins(type: string): PluginView[] {
-    return this.all().flatMap((entry) =>
-      entry.plugins
-        .filter((plugin) => plugin.type === type)
-        .map((plugin) => this.#view(entry, plugin))
-    );
+    return this.all().flatMap((entry) => this.pluginsOf(entry, type));
+  }
+
+  /**
+   * The plugins `entry` brings, of `type` if given. `entry` needn't be current:
+   * one from a `removed` or `replaced` event gives its views, with no module.
+   */
+  pluginsOf(entry: PackageEntry, type?: string): PluginView[] {
+    return entry.plugins
+      .filter((plugin) => type === undefined || plugin.type === type)
+      .map((plugin) => this.#view(entry, plugin));
   }
 
   /**
@@ -262,6 +268,8 @@ export class PackageDatabase {
       importUrl: entry.importUrl,
       package: entry,
     };
+    // Modules are cached by url, so a stale entry would get its successor's.
+    if (this.#entries.get(entry.key) !== entry) return view;
     const key = loadKey(entry.importUrl, plugin.type, plugin.id);
     if (this.#modules.has(key)) view.module = this.#modules.get(key);
     return view;

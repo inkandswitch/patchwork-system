@@ -341,4 +341,34 @@ describe("PackageDatabase", () => {
     });
     expect(db.plugin("t", "x")!.module).toBe("mod");
   });
+
+  it("pluginsOf gives one entry's plugins, with modules only while it's current", async () => {
+    const db = new PackageDatabase();
+    const first = db.add(entry("a", [
+      { type: "t", id: "x", load: async () => "old" },
+      { type: "u", id: "y" },
+    ]));
+    db.add(entry("a", [{ type: "t", id: "z" }], {
+      key: "https://x.test/other/",
+      importUrl: "https://x.test/other/",
+    }));
+    expect(db.pluginsOf(first).map((p) => p.id)).toEqual(["x", "y"]);
+    expect(db.pluginsOf(first, "t").map((p) => p.id)).toEqual(["x"]);
+    expect(db.pluginsOf(first, "t")[0].package).toBe(first);
+
+    await db.load(db.plugin("t", "x")!);
+    expect(db.pluginsOf(first, "t")[0].module).toBe("old");
+
+    // Same importUrl, so the new module is cached under the old view's key.
+    const second = db.add(entry("b", [
+      { type: "t", id: "x", load: async () => "new" },
+    ]));
+    await db.load(db.plugin("t", "x")!);
+    expect(db.pluginsOf(second, "t")[0].module).toBe("new");
+    expect(db.pluginsOf(first, "t")[0]).not.toHaveProperty("module");
+
+    db.remove(second.key);
+    expect(db.pluginsOf(second, "t").map((p) => p.id)).toEqual(["x"]);
+    expect(db.pluginsOf(second, "t")[0]).not.toHaveProperty("module");
+  });
 });

@@ -20,7 +20,7 @@ vi.mock("@inkandswitch/patchwork-filesystem", async (importOriginal) => ({
 }));
 
 import { registerPatchworkViewElement } from "../src/patchwork-view.js";
-import { defaultTool, tool, toolsForType } from "../src/tools.js";
+import { defaultTool, onToolsChange, tool, toolsForType } from "../src/tools.js";
 
 // The database is global, so each test takes out what it added: otherwise a
 // previous test's wildcard tool would be the one a later default picks.
@@ -200,6 +200,31 @@ it("selects tools and datatypes independently of ID casing", () => {
   expect(tool("MIXED-TOOL")?.id).toBe("mixed-tool");
   expect(toolsForType("mixed-type").map((view) => view.id)).toContain("mixed-tool");
   expect(defaultTool({ "@patchwork": { type: "MIXED-TYPE" } })?.id).toBe("mixed-tool");
+});
+
+it("onToolsChange reports only the changed package's tools", () => {
+  addPackage("test://other-tools", [{ id: "other-tool", type: "patchwork:tool" }]);
+  const events: string[] = [];
+  const off = onToolsChange((event, view) =>
+    events.push(`${event} ${view.id} ${view.package.version}`)
+  );
+  try {
+    addPackage("test://changing-tools", [
+      { id: "changing-tool", type: "patchwork:tool" },
+      { id: "changing-component", type: "patchwork:component" },
+    ]);
+    addPackage("test://changing-tools", [
+      { id: "changing-tool", type: "patchwork:tool" },
+    ], { version: "2" });
+    packages.remove("test://changing-tools");
+  } finally {
+    off();
+  }
+  expect(events).toEqual([
+    "registered changing-tool 1",
+    "registered changing-tool 2",
+    "removed changing-tool 2",
+  ]);
 });
 
 // A `supportedDatatypes: "*"` tool (the raw viewer) matches every doc, so it is
@@ -501,7 +526,7 @@ describe("patchwork-view (legacy mode)", () => {
     const view = mount({ "@patchwork": { copyOf: "automerge:x" } });
     await settle();
     expect(card(view, "missing-type")?.textContent).toContain(
-      "doesn't say what type it is"
+      "metadata doesn't declare a type"
     );
 
     const form = view.querySelector<HTMLFormElement>("form.pw-card__set-type")!;
