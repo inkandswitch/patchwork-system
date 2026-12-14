@@ -410,12 +410,8 @@ export function registerPatchworkViewElement(
         };
         const removeAddedListener = packages.on("added", loadAdded);
         const removeReplacedListener = packages.on("replaced", loadAdded);
-        // i don't know if this is right
         const removeRemovedListener = packages.on("removed", (entry) => {
-          const view = this.component
-            ? packages.plugin(COMPONENT, this.component)
-            : undefined;
-          if (view?.package === entry) this.#restart();
+          if (this.#loaded?.package.key === entry.key) void this.#restart();
         });
 
         const removeLoadedListener = packages.on("loaded", async (loaded) => {
