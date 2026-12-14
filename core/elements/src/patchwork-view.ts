@@ -410,13 +410,21 @@ export function registerPatchworkViewElement(
         };
         const removeAddedListener = packages.on("added", loadAdded);
         const removeReplacedListener = packages.on("replaced", loadAdded);
+        // i don't know if this is right
+        const removeRemovedListener = packages.on("removed", (entry) => {
+          const view = this.component
+            ? packages.plugin(COMPONENT, this.component)
+            : undefined;
+          if (view?.package === entry) this.#restart();
+        });
 
         const removeLoadedListener = packages.on("loaded", async (loaded) => {
           if (
             loaded.type !== COMPONENT ||
             loaded.id !== this.component?.toLowerCase() ||
             packages.plugin(COMPONENT, loaded.id)?.package !== loaded.package
-          ) return;
+          )
+            return;
 
           if (this.#state == "unable" || this.#state == "initializing") {
             this.#queueRender();
@@ -434,6 +442,7 @@ export function registerPatchworkViewElement(
         this.#teardowns.add(() => {
           removeAddedListener();
           removeReplacedListener();
+          removeRemovedListener();
           removeLoadedListener();
         });
 
