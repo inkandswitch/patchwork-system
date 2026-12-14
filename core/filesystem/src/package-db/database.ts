@@ -228,7 +228,10 @@ export class PackageDatabase {
   // Only what a package list added comes back next visit.
   #save(entry: PackageEntry) {
     const listed = entry.addedBy.some((a) => a.by === "package-list");
-    if (!listed || entry.plugins.some(isLive)) return;
+    if (!listed || entry.plugins.some(isLive)) {
+      this.#write(() => deleteCurrent(this.#saved!, entry.key));
+      return;
+    }
     this.#write(() => writeCurrent(this.#saved!, entry));
   }
 
