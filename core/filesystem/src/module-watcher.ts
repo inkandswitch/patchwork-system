@@ -188,7 +188,9 @@ export function pluginRecords(
       )
     }) as PluginRecord[];
   }
-  return plugins.map(
+  return plugins.filter((plugin) =>
+    typeof plugin?.type === "string" && typeof plugin?.id === "string"
+  ).map(
     ({ load, import: _import, module, ...plugin }) => ({
       ...plugin,
       type: typeof plugin.type === "string" ? plugin.type.toLowerCase() : plugin.type,
