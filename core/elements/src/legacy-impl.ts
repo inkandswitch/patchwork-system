@@ -626,7 +626,11 @@ export class LegacyImpl {
       // Another package's tool with the same id isn't the one this view
       // mounts, so it mustn't load or remount anything here.
       const isChosenTool =
-        toolId == this.#chosenToolId() && this.#isPackageOf(tool(toolId), view);
+        toolId == this.#chosenToolId() &&
+        this.#isPackageOf(
+          event === "removed" ? (this.#tool ?? undefined) : tool(toolId),
+          view
+        );
       const isFallbackTool =
         toolId == this.#fallback?.id && this.#isPackageOf(this.#fallback, view);
       if (event === "registered") {
