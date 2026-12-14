@@ -62,7 +62,6 @@ import { showBootStatus } from "./boot-status.js";
 import { loadFolderTree } from "./folder-tree.js";
 import { wireModuleSettings } from "./module-settings.js";
 import {
-  bootFromLastVisit,
   hashTools,
   planLoadOrder,
   preloadPlugins,
@@ -253,22 +252,19 @@ async function doSetup(
 
   moduleWatcher.database = packages;
   packages.onNews((key) => moduleWatcher.recheck(key));
-  const fromLastVisit = bootFromLastVisit(
-    options.bootFromLastVisit,
-    localStorage
-  );
-  // Saved by account. One that can't be opened stays in memory. Last visit's
-  // entries are only read back when they're booted from.
+  // Saved by account. If the saved database can't be opened, stay in memory.
   const openPackages = (accountUrl: string) =>
     packages
-      .open(`patchwork-packages ${accountUrl}`, { hydrate: fromLastVisit })
+      .open(`patchwork-packages ${accountUrl}`)
       .catch((error) =>
         console.warn("couldn't open the saved package database", error)
       );
   const storedAccountUrl = localStorage.getItem(accountKey);
   const accountKnown =
     !!storedAccountUrl && AutomergeRepo.isValidAutomergeUrl(storedAccountUrl);
-  if (accountKnown) void openPackages(storedAccountUrl);
+  const savedPackagesReady = accountKnown
+    ? openPackages(storedAccountUrl)
+    : undefined;
 
   // What the last visit had on screen loads first: the hash's tools, then
   // the root view's, then the views inside it, and so on.
@@ -297,7 +293,7 @@ async function doSetup(
     hive,
     createAccount: options.createAccount ?? createDefaultAccount,
   })) as DocHandle<AccountDoc>;
-  if (!accountKnown) void openPackages(accountDocHandle.url);
+  const packagesReady = savedPackagesReady ?? openPackages(accountDocHandle.url);
 
   followThemePreferences(repo, accountDocHandle);
 
@@ -339,12 +335,12 @@ async function doSetup(
     // Last visit's packages, as soon as they're read back, and newer versions
     // replace them as they load. Or, with no frame tool to start from (a
     // first visit), this visit's.
-    if (fromLastVisit) await packages.ready.catch(() => {});
+    await packagesReady;
     const knowsFrame =
       options.frameToolId ??
       accountDocHandle.doc().frameToolId ??
       tools().some((t) => t.tags?.includes("frame-tool") && !t.unlisted);
-    if (!fromLastVisit || !knowsFrame) await firstToolsLoaded;
+    if (!knowsFrame) await firstToolsLoaded;
     router = createRouter({
       rootElement,
       repo,
@@ -546,7 +542,6 @@ function subscribeSyncState(
 export { createRepo, initWasm } from "./repo.js";
 export { watchDocument } from "./watch-document.js";
 export { createRouter } from "./router.js";
-export { bootFromLastVisit } from "./load-order.js";
 export {
   showLoadingAnimation,
   hideLoadingAnimation,

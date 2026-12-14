@@ -8,7 +8,7 @@
 
 `@inkandswitch/patchwork-filesystem` has a package database, `packages`. It is saved to IndexedDB by account, and only the packages a package list added are saved. `<patchwork-view>`, the router and the themes read from it.
 
-`packages.open(name, { hydrate: false })` saves from then on, but loads nothing from last visit.
+`packages.open(name)` loads the saved packages and saves changes from then on.
 
 `@inkandswitch/patchwork-filesystem` newly exports `importModule`, `pluginRecords`, `readPackageJson`, `importPackageWithJson`, and the `PackageJsonAt` and `ImportedPackage` types. `ImportedPackage.plugins` is optional. Account, `isKeyhiveDoc` and `createDocOfDatatype2` are exported from filesystem too.
 
@@ -28,4 +28,4 @@
 
 A listed module url with no `package.json` isn't supported. It is warned about and skipped.
 
-`@inkandswitch/patchwork` exports `bootFromLastVisit`, and `bootFromLastVisit` is a `setup()` option. It boots from the packages of the last visit. Override it with `localStorage["patchwork:boot-from-last-visit"]` set to `"on"` or `"off"`. The default is on. When it's off, last visit's packages aren't read back at all.
+Patchwork boots from the packages saved on the last visit. If no frame tool is known yet, it waits for the current visit's tools before opening the router.

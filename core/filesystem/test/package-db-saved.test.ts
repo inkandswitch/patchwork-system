@@ -51,7 +51,7 @@ describe("saved package database", () => {
     const second = new PackageDatabase();
     const added: string[] = [];
     second.on("added", (e) => added.push(e.version));
-    await second.open(dbName);
+    void second.open(dbName);
     await second.ready;
     expect(second.get("https://x.test/p/")?.version).toBe("v2");
     expect(second.get("https://x.test/p/")?.addedBy).toEqual([
@@ -96,30 +96,6 @@ describe("saved package database", () => {
     const second = new PackageDatabase();
     await second.open(dbName);
     expect(second.all().map((e) => e.key)).toEqual(["https://x.test/listed/"]);
-  });
-
-  it("open with hydrate false saves but doesn't load saved entries", async () => {
-    const dbName = name();
-    const first = new PackageDatabase();
-    await first.open(dbName);
-    first.add(entry("v1"));
-    await first.versions("https://x.test/p/");
-
-    const second = new PackageDatabase();
-    const added = vi.fn();
-    second.on("added", added);
-    const opened = second.open(dbName, { hydrate: false });
-    await second.ready;
-    await opened;
-    expect(second.all()).toEqual([]);
-    expect(added).not.toHaveBeenCalled();
-    second.add(entry("v2"));
-    expect((await second.versions("https://x.test/p/")).map((e) => e.version))
-      .toEqual(["v1", "v2"]);
-
-    const third = new PackageDatabase();
-    await third.open(dbName);
-    expect(third.get("https://x.test/p/")?.version).toBe("v2");
   });
 
   it("removed packages aren't current but keep their versions", async () => {

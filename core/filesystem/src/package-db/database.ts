@@ -97,18 +97,11 @@ export class PackageDatabase {
     return true;
   }
 
-  /**
-   * Hydrate from the database called `name`, and save to it from now on.
-   * With `hydrate: false` nothing saved is loaded, and `ready` doesn't wait.
-   */
-  open(
-    name: string,
-    { hydrate = true }: { hydrate?: boolean } = {},
-  ): Promise<void> {
+  /** Load saved packages from `name` and save to it from now on. */
+  open(name: string): Promise<void> {
     if (typeof indexedDB === "undefined") return Promise.resolve();
-    const opened = this.#open(name, hydrate);
-    if (hydrate) this.ready = opened;
-    return opened;
+    this.ready = this.#open(name);
+    return this.ready;
   }
 
   /** Every saved version of a package, oldest first. */
@@ -208,9 +201,9 @@ export class PackageDatabase {
     };
   }
 
-  async #open(name: string, hydrate: boolean) {
+  async #open(name: string) {
     const db = await openSaved(name);
-    const hydrated = (hydrate ? await readCurrent(db) : [])
+    const hydrated = (await readCurrent(db))
       .filter((entry) => !this.#entries.has(entry.key))
       .sort((a, b) => a.addedAt - b.addedAt)
       .map((entry) => ({ ...entry, plugins: normalizePlugins(entry.plugins) }));
