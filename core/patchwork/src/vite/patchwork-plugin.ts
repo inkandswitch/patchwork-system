@@ -1,7 +1,6 @@
 import type { Plugin, ServerOptions, PreviewOptions, BuildOptions } from "vite";
 
 import { importmap } from "./importmap-plugin.js";
-import { patches } from "./patches-plugin.js";
 import {
   preloadErrorInWorkers,
   serviceworker,
@@ -40,7 +39,6 @@ export default function patchwork(options?: PatchworkVitePluginOptions) {
     manifest(options),
     netlify(options),
     importmap(options),
-    patches(),
     serviceworker(),
     preloadErrorInWorkers(),
     hashed(),
@@ -51,7 +49,6 @@ export default function patchwork(options?: PatchworkVitePluginOptions) {
 }
 
 export { importmap, builtins, devDependencyId } from "./importmap-plugin.js";
-export { patches } from "./patches-plugin.js";
 export {
   preloadErrorInWorkers,
   serviceworker,

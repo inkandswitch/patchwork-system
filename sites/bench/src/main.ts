@@ -70,7 +70,9 @@ async function build(): Promise<typeof window.repo | null> {
 
   // Every document the Repo opens: what the server says it has.
   tab.repo.on("document", ({ handle }) => {
-    handle.on("remote-heads", ({ peerId, heads }) => {
+    // a handle of any doc type, so the payload has to be spelled out
+    type RemoteHeads = { peerId: string; heads: readonly string[] };
+    handle.on("remote-heads", ({ peerId, heads }: RemoteHeads) => {
       if (serverPeerIds.size && !serverPeerIds.has(peerId)) return;
       noteServerHeads(handle.documentId, [...heads]);
     });
