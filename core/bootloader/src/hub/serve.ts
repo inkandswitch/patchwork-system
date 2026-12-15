@@ -92,7 +92,7 @@ export function serveClient(port: MessagePort, options: ServeOptions): void {
         if (!publishes(session)) {
           throw new Error("this worker's backend has no ephemeral messaging");
         }
-        return session.publishEphemeral(body.message);
+        return session.publishEphemeral(body.bytes);
       }
       case "serverPeers":
         return status?.peers() ?? [];
@@ -133,9 +133,6 @@ export function serveClient(port: MessagePort, options: ServeOptions): void {
       case "open":
         void sessions.get(message.session)?.close();
         open(message.session, backend.open(message.documentId));
-        return;
-      case "markReady":
-        sessions.get(message.session)?.markReady();
         return;
       case "close": {
         const session = sessions.get(message.session);

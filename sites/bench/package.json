@@ -15,7 +15,7 @@
     "@inkandswitch/patchwork-bootloader": "workspace:*"
   },
   "devDependencies": {
-    "@playwright/test": "1.59.1",
+    "@playwright/test": "1.64.1",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite": "^7.3.5"

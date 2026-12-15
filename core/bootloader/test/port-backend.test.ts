@@ -2,16 +2,13 @@
 // MessageChannels: what one tab writes the other sees, and both carry on
 // when the worker is replaced.
 import "@automerge/automerge";
-import { Repo } from "@automerge/automerge-repo/slim";
+import { Repo, type PeerId } from "@automerge/automerge-repo/slim";
 import {
   MemoryBackend,
   type SedimentreeId,
   type SedimentreeSession,
 } from "@automerge/automerge-repo/sedimentree";
-import type {
-  EphemeralEnvelope,
-  EphemeralSession,
-} from "@automerge/automerge-repo-subduction";
+import type { EphemeralSession } from "@automerge/automerge-repo-subduction";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EventQueue } from "../src/hub/event-queue.js";
 import { PortBackend } from "../src/hub/port-backend.js";
@@ -74,22 +71,18 @@ class RelayBackend extends MemoryBackend {
     let sequence = 0;
     return {
       events: queue as EphemeralSession["events"],
-      markReady: () => inner.markReady(),
       close: async () => {
         queues.delete(queue);
         queue.end();
         await inner.close();
       },
-      publishEphemeral: async (message: EphemeralEnvelope) => {
+      publishEphemeral: async (bytes: Uint8Array) => {
         for (const q of queues)
           q.push({
             type: "extension",
             kind: "ephemeral",
             sequence: sequence++,
-            payload: {
-              message,
-              sender: { kind: "peer", id: "worker", path: [] },
-            },
+            payload: { sender: "worker" as PeerId, bytes: bytes.slice() },
           });
       },
     };

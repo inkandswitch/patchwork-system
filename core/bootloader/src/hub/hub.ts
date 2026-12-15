@@ -9,9 +9,9 @@ import { Repo } from "@automerge/automerge-repo/slim";
 import type { SedimentreeBackend } from "@automerge/automerge-repo/sedimentree";
 import {
   SubductionBackend,
-  type SubductionStorageAdapterInterface,
+  type StorageAdapter,
 } from "@automerge/automerge-repo-subduction";
-import { IndexedDBSubductionStorageAdapter } from "@automerge/automerge-repo-subduction-storage-indexeddb";
+import { IndexedDBStorageAdapter } from "@automerge/automerge-repo-subduction-storage-indexeddb";
 import { SwitchableNetwork } from "./switchable-network.js";
 import { createMemorySigner } from "@automerge/subduction/slim";
 import { serveClient } from "./serve.js";
@@ -32,8 +32,8 @@ export type HubOptions = {
   log?: (...args: unknown[]) => void;
   /** Where to keep things instead of IndexedDB (tests). */
   stores?: {
-    kv: SubductionStorageAdapterInterface;
-    documents: SubductionStorageAdapterInterface;
+    kv: StorageAdapter;
+    documents: StorageAdapter;
   };
 };
 
@@ -66,7 +66,7 @@ export async function createHub({
 }: HubOptions): Promise<Hub> {
   const kv =
     stores?.kv ??
-    new IndexedDBSubductionStorageAdapter({
+    new IndexedDBStorageAdapter({
       database: hubDatabase(storagePrefix),
     });
   const seed = await loadOrCreateSeed(kv);
@@ -75,7 +75,7 @@ export async function createHub({
     signer: createMemorySigner(seed),
     storage:
       stores?.documents ??
-      new IndexedDBSubductionStorageAdapter({
+      new IndexedDBStorageAdapter({
         database: documentsDatabase(storagePrefix),
       }),
     network: [network],
@@ -121,7 +121,7 @@ export async function createHub({
  * runs this, so two can't race to make one.
  */
 async function loadOrCreateSeed(
-  kv: SubductionStorageAdapterInterface
+  kv: StorageAdapter
 ): Promise<Uint8Array> {
   const [stored] = await kv.loadMany([SEED_KEY]);
   if (stored) return stored;

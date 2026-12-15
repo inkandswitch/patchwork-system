@@ -10,14 +10,14 @@ import type {
   SedimentreeEvent,
   SedimentreeId,
 } from "@automerge/automerge-repo/sedimentree";
-import type { EphemeralEnvelope } from "@automerge/automerge-repo-subduction";
 
 export type BackendCall =
   | { op: "create"; records: RecordBatch; documentId?: SedimentreeId }
   | { op: "store"; documentId: SedimentreeId; records: RecordBatch }
   | { op: "flush"; ids?: SedimentreeId[] }
   | { op: "deleteLocal"; documentId: SedimentreeId }
-  | { op: "publishEphemeral"; session: number; message: EphemeralEnvelope }
+  /** An encoded `EphemeralEnvelope`, as the ephemeral extension hands it over. */
+  | { op: "publishEphemeral"; session: number; bytes: Uint8Array }
   /** @deprecated Patchwork no longer uses keyhive: the worker refuses it. */
   | { op: "hive"; method: "canRead" | "canWrite"; url: string }
   | { op: "info" }
@@ -39,7 +39,6 @@ export type ClientMessage =
       session: number;
       documentId: SedimentreeId;
     }
-  | { type: "markReady"; session: number }
   | { type: "close"; session: number };
 
 export type SerializedError = {

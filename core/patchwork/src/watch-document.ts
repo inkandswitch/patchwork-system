@@ -45,7 +45,7 @@ export function watchServerHeads(
         if (stopped) return;
         if (event.type !== "remote-heads") continue;
         onHeads({
-          peerId: event.remote.id,
+          peerId: event.remote,
           heads: [...event.heads],
           timestamp: Date.now(),
         });

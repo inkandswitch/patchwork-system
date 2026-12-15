@@ -1,23 +1,23 @@
 // The worker's socket to the sync server, which can be switched off and on:
 // for the bench's offline tests and as a dev escape hatch. Playwright's
 // offline switch doesn't reach a SharedWorker's socket, and a
-// WebSocketSubductionNetworkAdapter can't start again once stopped, so going
-// back online starts a new one with the backend's `connect`.
+// WebSocketNetworkAdapter can't start again once stopped, so going back
+// online starts a new one on the host the backend gave us.
 
 import type {
-  SubductionConnect,
-  SubductionNetworkAdapterInterface,
+  NetworkAdapter,
+  NetworkAdapterHost,
 } from "@automerge/automerge-repo-subduction";
 import {
-  WebSocketSubductionNetworkAdapter,
+  WebSocketNetworkAdapter,
   type WebSocketConnectionStatus,
 } from "@automerge/automerge-repo-subduction-network-websocket";
 
-export class SwitchableNetwork implements SubductionNetworkAdapterInterface {
+export class SwitchableNetwork implements NetworkAdapter {
   readonly url: string;
-  #inner: WebSocketSubductionNetworkAdapter;
+  #inner: WebSocketNetworkAdapter;
   #unsubscribe: () => void = () => {};
-  #connect: SubductionConnect | undefined;
+  #host: NetworkAdapterHost | undefined;
   #offline = false;
   #status: WebSocketConnectionStatus = "idle";
   readonly #listeners = new Set<(status: WebSocketConnectionStatus) => void>();
@@ -54,9 +54,9 @@ export class SwitchableNetwork implements SubductionNetworkAdapterInterface {
     });
   }
 
-  start(connect: SubductionConnect): Promise<void> {
-    this.#connect = connect;
-    return this.#inner.start(connect);
+  start(host: NetworkAdapterHost): void {
+    this.#host = host;
+    this.#inner.start(host);
   }
 
   stop(): Promise<void> {
@@ -70,15 +70,20 @@ export class SwitchableNetwork implements SubductionNetworkAdapterInterface {
     if (offline) {
       this.#unsubscribe();
       await this.#inner.stop();
-      this.#set("disconnected");
+      this.#set("closed");
       return;
     }
     this.#inner = this.#adapter();
-    if (this.#connect) void this.#inner.start(this.#connect).catch(() => {});
+    if (!this.#host) return;
+    try {
+      this.#inner.start(this.#host);
+    } catch {
+      // the backend dropped this adapter while we were offline: nothing to dial for
+    }
   }
 
-  #adapter(): WebSocketSubductionNetworkAdapter {
-    const adapter = new WebSocketSubductionNetworkAdapter(this.url);
+  #adapter(): WebSocketNetworkAdapter {
+    const adapter = new WebSocketNetworkAdapter(this.url);
     this.#unsubscribe = adapter.subscribe((status) => this.#set(status));
     return adapter;
   }

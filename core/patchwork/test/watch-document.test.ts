@@ -57,7 +57,6 @@ function fakeBackend() {
           wake?.();
         },
         publishEphemeral: async () => {},
-        markReady() {},
       } as unknown as SedimentreeSession;
     },
   } as unknown as SedimentreeBackend;
@@ -67,7 +66,7 @@ function fakeBackend() {
 const remoteHeads = (heads: string[], id = "server", sequence = 1) => ({
   type: "remote-heads",
   sequence,
-  remote: { kind: "server", id, path: [] },
+  remote: id,
   heads,
 });
 

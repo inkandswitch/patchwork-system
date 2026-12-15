@@ -13,10 +13,7 @@ import {
   type SedimentreeId,
   type SessionFor,
 } from "@automerge/automerge-repo/sedimentree";
-import {
-  ephemeral,
-  type EphemeralEnvelope,
-} from "@automerge/automerge-repo-subduction";
+import { ephemeral } from "@automerge/automerge-repo-subduction";
 import { EventQueue } from "./event-queue.js";
 import type {
   BackendCall,
@@ -43,7 +40,6 @@ type Session = {
   queue: EventQueue<PortEvent>;
   /** Opened on some worker already, so another one's initial load is old news. */
   opened: boolean;
-  ready: boolean;
 };
 
 export class PortBackend implements SedimentreeBackend {
@@ -93,7 +89,6 @@ export class PortBackend implements SedimentreeBackend {
       if (s.opened) this.#reopened.add(s);
       s.opened = true;
       this.#send({ type: "open", session, documentId: s.documentId });
-      if (s.ready) this.#send({ type: "markReady", session });
     }
     for (const [call, { body }] of this.#calls) {
       this.#send({ type: "call", call, body });
@@ -167,7 +162,6 @@ export class PortBackend implements SedimentreeBackend {
       documentId,
       queue: new EventQueue<PortEvent>(),
       opened: false,
-      ready: false,
     };
     this.#sessions.set(session, state);
     if (this.#port) {
@@ -176,12 +170,9 @@ export class PortBackend implements SedimentreeBackend {
     }
     return {
       events: state.queue,
-      publishEphemeral: (message: EphemeralEnvelope) =>
-        this.call({ op: "publishEphemeral", session, message }),
-      markReady: () => {
-        state.ready = true;
-        this.#send({ type: "markReady", session });
-      },
+      // postMessage copies `bytes` before this returns, so the caller may reuse them
+      publishEphemeral: (bytes: Uint8Array) =>
+        this.call({ op: "publishEphemeral", session, bytes }),
       close: async () => {
         if (!this.#sessions.delete(session)) return;
         this.#send({ type: "close", session });

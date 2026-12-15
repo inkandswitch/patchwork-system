@@ -32,7 +32,7 @@ The keyhive API is kept, deprecated and inert, so nothing that imports it breaks
 - `watchDocument(source, url, onChange)` takes `{ repo, backend? }`. The new `watchServerHeads(backend, documentId, onHeads)` reports a document's heads at the sync server without loading it. `patchwork.sw.subscribeSyncState` works for documents that aren't open, and its heads are subduction's hex commit ids.
 - bootloader exports `PortBackend` and `connectToAutomergeWorker(backend)`, and `resolveHandoffsWith(repo, connected?)`.
 - `handle.broadcast()` and the `ephemeral-message` event come from automerge-repo-subduction's `ephemeral` handle extension, no longer from automerge-repo's `DocHandle`. `PortBackend` lists that extension (`handleExtensions`), so every handle in a tab still has both, and the worker's ephemeral events reach the tab as `extension` events. A hub `event` message's `event` is now a `SedimentreeEvent | ExtensionEvent`. Handles of a Repo whose backend lacks the extension, such as the providers' in-memory scratch repo, have no `broadcast`: an overlay handle's `broadcast()` does nothing there.
-- The pnpm patch Patchwork applies to sites' bundles now targets `@automerge/automerge-repo-subduction` 3.0.0-experimental.5. It starts a catch-up sync round when a single change is stored while a round for its document is in flight. Without that, a change made right after `create()` never reached the server. The worker reads its connected peers through the backend's `subduction` getter, which automerge-repo-subduction now has upstream.
+- The worker reads its connected peers through the backend's `subduction` getter, which automerge-repo-subduction now has upstream.
 
 **Providers.** Overlay repos and handles follow automerge-repo 3:
 
