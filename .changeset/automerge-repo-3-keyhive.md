@@ -25,6 +25,7 @@ Patchwork runs on automerge-repo 3 and keyhive. `@automerge/automerge-repo`, `-s
 - patchwork: the `@ark-0.6/*` stack and the `ark`, `arkAliases` and `arkStack` vite plugin exports (sites on an ARK 0.6 server can't run automerge-repo 3), the `patches()` plugin and the automerge-repo source patch it applied, and `BootProgress.publicReader`. `keyhive.ark` and `keyhive.useIdFactory` are accepted and ignored.
 - elements: `setPublicAccess`, `publicAccessChanged` and `PublicAccess`. `hasActiveAccess(hive, url)` takes a `PatchworkHive`.
 - filesystem and plugins: the `hive` argument of `createDocOfDatatype2` and `resolveAccountHandle`, since the server is granted Relay by the backend rather than per document.
+- bootloader: `@automerge/automerge-repo-keyhive` from the importmap. Only the automerge worker loads it, so tabs no longer download its shared chunk, and the worker's copy leaves out `initKeyhiveWasm` and the base64 keyhive wasm that comes with it. A tool that imports it bundles its own copy; reach keyhive through `PatchworkHive` instead. `@keyhive/keyhive` is still shared.
 
 **Changed**
 
