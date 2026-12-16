@@ -1,5 +1,44 @@
 # @inkandswitch/patchwork-elements
 
+## 6.3.0
+
+### Minor Changes
+
+- 150e6bf: `@inkandswitch/patchwork-filesystem` has a package database, `packages`. It is saved to IndexedDB by account, and only the packages a package list added are saved. `<patchwork-view>`, the router and the themes read from it.
+
+  `packages.open(name)` loads the saved packages and saves changes from then on.
+
+  `@inkandswitch/patchwork-filesystem` newly exports `importModule`, `pluginRecords`, `readPackageJson`, `importPackageWithJson`, and the `PackageJsonAt` and `ImportedPackage` types. `ImportedPackage.plugins` is optional. Account, `isKeyhiveDoc` and `createDocOfDatatype2` are exported from filesystem too.
+
+  `ModuleWatcher` gains `database`, `forgetUnlisted()` and `recheck()`. Its `importAutomergePackage` is typed `ImportedPackage`.
+
+  `@inkandswitch/patchwork-bootloader`'s `importAutomergePackageViaWorker` returns an `ImportedPackage`, with its `package`.
+
+  `@inkandswitch/patchwork-elements` newly exports `tool`, `tools`, `toolsForType`, `defaultTool`, `onToolsChange`, `ToolElement`, `ToolRender`, `ToolView` and the themes.
+
+  `ComponentDescription`, `LoadedComponent` and `Component` no longer extend `PluginDescription`. They have no `importUrl` or `icon`.
+
+  `@inkandswitch/patchwork-plugins` is deprecated. It sits over the database, and now lives in `packages/plugins`. `registerPlugins` and `getRegistry` still work. It has a new peer dependency on `@inkandswitch/patchwork-elements`.
+
+  `Patchwork.plugins` and the `PluginsApi` type are gone. Import `packages` from `@inkandswitch/patchwork-filesystem` instead, and the tools from `@inkandswitch/patchwork-elements`.
+
+  `setup().create(type)` waits for the datatype while packages load. Once they have loaded and the datatype hasn't arrived, it rejects with `no datatype "<type>"`. Before, it threw at once.
+
+  A listed module url with no `package.json` isn't supported. It is warned about and skipped.
+
+  Patchwork boots from the packages saved on the last visit. If no frame tool is known yet, it waits for the current visit's tools before opening the router.
+
+### Patch Changes
+
+- 150e6bf: Normalize plugin IDs to lowercase during discovery, registration, and saved-package hydration, and accept existing mixed-case IDs in lookups and tool selection.
+
+  When a package has IDs that differ only by case within the same plugin type, the first is used and the others are ignored. Rename the conflicting IDs to keep them distinct.
+
+- 150e6bf: `patchwork:open-document` can name the package to take its tool from. `OpenDocumentEventDetail` has a `packageUrl`, `openDocument()` takes it as a third argument, and `patchwork.open()` takes it as `package`. When several packages bring one tool id, this is how something asks for a particular package's copy. A frame passes it on to `<patchwork-view package-url>`. The router keeps it in the hash as `package=`, so a link opens the same copy.
+- 150e6bf: `packages.pluginsOf(entry, type?)` gives the plugin views of one package entry, made the same way as `packages.plugins(type)`. An entry that is no longer current, like one from a `removed` or `replaced` event, gets views with no `module`, so it isn't credited with its successor's loaded code.
+
+  `onToolsChange` uses it: `registered` reports only the added or replaced package's tools, and `removed` now reports the tools a removed package took away, where before it reported none.
+
 ## 6.2.4
 
 ### Patch Changes
