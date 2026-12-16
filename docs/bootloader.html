@@ -147,6 +147,22 @@
     </p>
 
     <p>
+      Public documents use published keys, as pushwork does
+      (<code>hub/public-keys.ts</code>). Each key belongs to an Anyone group and
+      gives whoever imports it read or edit access to every document that group
+      is a member of. The read key is pushwork's
+      <code>patchwork</code> app key. The worker imports both keys on every
+      start, since keyhive's archive doesn't keep them. From then on keyhive
+      treats a public document as one this device can read, or write.
+      <code>handle.keyhive().setPublicAccess("none" | "read" | "edit")</code>
+      adds or removes the groups as members, and
+      <code>publicAccess()</code> reads that setting back. The worker sends the
+      groups' keyhive ops to every peer, so the server learns of an import.
+      Before its first write to a publicly editable document, the worker joins
+      that document's encryption group.
+    </p>
+
+    <p>
       Each tab's Repo runs on a <code>PortBackend</code>, a sedimentree backend
       whose every call goes to the worker over a MessagePort that the tab hands
       it (<code>{type: "hub", port}</code>). The worker opens a session of its

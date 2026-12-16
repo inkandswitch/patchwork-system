@@ -10,7 +10,10 @@ import type {
   SedimentreeEvent,
   SedimentreeId,
 } from "@automerge/automerge-repo/sedimentree";
-import type { HivePower } from "@inkandswitch/patchwork-filesystem";
+import type {
+  HivePower,
+  HivePublicAccess,
+} from "@inkandswitch/patchwork-filesystem";
 
 export type BackendCall =
   | { op: "create"; records: RecordBatch; documentId?: SedimentreeId }
@@ -45,7 +48,9 @@ export type DocKeyhiveCall =
   | { method: "members" }
   | { method: "accessFor"; id: string }
   | { method: "myAccess" }
-  | { method: "pendingCount" };
+  | { method: "pendingCount" }
+  | { method: "publicAccess" }
+  | { method: "setPublicAccess"; level: HivePublicAccess };
 
 /** Tab → worker. */
 export type ClientMessage =

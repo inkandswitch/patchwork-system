@@ -32,6 +32,12 @@ export interface PatchworkHive {
 /** How much a member may do with a document, least first. */
 export type HivePower = "relay" | "read" | "edit" | "admin";
 
+/**
+ * What anyone with Patchwork's public keys may do with a document. Every
+ * Patchwork worker holds the keys, and so does pushwork for "read".
+ */
+export type HivePublicAccess = "none" | "read" | "edit";
+
 /** Someone with access to a document. */
 export type HiveMember = {
   /** Their keyhive identity (`0x` and hex). */
@@ -59,7 +65,8 @@ export interface PatchworkDocHive {
   revokeMember(id: string): Promise<void>;
   /**
    * Everyone with access, directly or through groups. Those whose contact
-   * card this device has never received are left out.
+   * card this device has never received are left out, and so are the public
+   * groups (see `publicAccess`).
    */
   members(): Promise<HiveMember[]>;
   /** `id`'s access, or `undefined` if they have none. */
@@ -68,6 +75,14 @@ export interface PatchworkDocHive {
   myAccess(): Promise<HivePower | undefined>;
   /** How many records of the document can't be decrypted yet. */
   pendingCount(): Promise<number>;
+  /** What the public may do with it: what `setPublicAccess` last set. */
+  publicAccess(): Promise<HivePublicAccess>;
+  /**
+   * Make it readable or editable by anyone with Patchwork's public keys, or
+   * private again with "none". An editable document is readable with the
+   * read key as well. Needs Admin.
+   */
+  setPublicAccess(level: HivePublicAccess): Promise<void>;
 }
 
 /**

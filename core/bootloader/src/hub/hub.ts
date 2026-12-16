@@ -7,6 +7,7 @@
 // it directly.
 
 import { Repo } from "@automerge/automerge-repo/slim";
+import { idBytes } from "@automerge/automerge-repo/sedimentree";
 import type { StorageAdapter } from "@automerge/automerge-repo-subduction";
 import {
   DocKeyhive,
@@ -18,11 +19,18 @@ import { IndexedDBStorageAdapter } from "@automerge/automerge-repo-subduction-st
 import {
   ContactCard,
   DocumentId,
+  GroupId,
   Identifier,
   Power,
 } from "@keyhive/keyhive/slim";
 import type { HiveMember, HivePower } from "@inkandswitch/patchwork-filesystem";
 import type { DocKeyhiveCall } from "./protocol.js";
+import {
+  openPublicAccess,
+  publicLevel,
+  wantedPowers,
+  type PublicGroups,
+} from "./public-access.js";
 import { SwitchableNetwork } from "./switchable-network.js";
 import { serveClient, type HubHive } from "./serve.js";
 
@@ -113,8 +121,11 @@ export async function createHub({
     }
   });
 
+  // before the Repo: its first write to a public doc must find the keys
+  const publicGroups = await openPublicAccess(backend, log);
+
   const peerId = toHex(backend.signer().verifyingKey());
-  const hive = hubHive(backend.keyhive());
+  const hive = hubHive(backend.keyhive(), publicGroups);
   const repo = new Repo({ backend });
   log("hub ready as", peerId, `keyhive ${hive.id}`);
 
@@ -168,7 +179,7 @@ async function loadOrCreateSeed(kv: StorageAdapter): Promise<Uint8Array> {
 }
 
 /** This device's access, as keyhive in the worker knows it. */
-function hubHive(local: LocalKeyhive): HubHive {
+function hubHive(local: LocalKeyhive, publicGroups: PublicGroups): HubHive {
   const id = local.id;
   const hiveId = id.toString();
   id.free();
@@ -204,7 +215,19 @@ function hubHive(local: LocalKeyhive): HubHive {
   };
   return {
     id: hiveId,
-    canRead: (documentId) => has(documentId, (p) => p.isReader),
+    // keyhive's canRead, not this device's own power: the read key's holder
+    // reads as the key's reader, and has only Relay as itself
+    canRead: async (documentId) => {
+      let doc: DocumentId;
+      try {
+        doc = new DocumentId(documentId);
+      } catch {
+        return false;
+      }
+      return withFreed(doc, (doc) =>
+        local.queue.run(() => local.keyhive().canRead(doc))
+      );
+    },
     canWrite: (documentId) => has(documentId, (p) => p.isEditor),
     onChange: (listener) => local.onChange(listener),
     contactCard: async () => {
@@ -226,7 +249,7 @@ function hubHive(local: LocalKeyhive): HubHive {
       }),
     // the backend's sessions are keyhive's
     docKeyhive: (session, call) =>
-      answerDocKeyhive(local, session as KeyhiveSession, call),
+      answerDocKeyhive(local, publicGroups, session as KeyhiveSession, call),
   };
 }
 
@@ -237,6 +260,7 @@ function hubHive(local: LocalKeyhive): HubHive {
  */
 async function answerDocKeyhive(
   local: LocalKeyhive,
+  publicGroups: PublicGroups,
   session: KeyhiveSession,
   call: DocKeyhiveCall
 ): Promise<unknown> {
@@ -255,19 +279,8 @@ async function answerDocKeyhive(
       );
     case "revokeMember":
       return withFreed(agent(call.id), (id) => doc.revokeMember(id));
-    case "members": {
-      const members = await doc.members();
-      return members.map((membership): HiveMember => {
-        const who = membership.who;
-        const id = who.id;
-        const can = membership.can;
-        try {
-          return { id: id.toString(), power: powerName(can) };
-        } finally {
-          for (const object of [can, id, who, membership]) object.free();
-        }
-      });
-    }
+    case "members":
+      return peopleOf(local, publicGroups, session, doc);
     case "accessFor":
       return withFreed(agent(call.id), async (id) =>
         maybePowerName(await doc.accessFor(id))
@@ -284,7 +297,163 @@ async function answerDocKeyhive(
     }
     case "pendingCount":
       return doc.pendingCount;
+    case "publicAccess":
+      return publicLevel(
+        publicGroups,
+        await groupPowers(local, publicGroups, session)
+      );
+    case "setPublicAccess": {
+      const want = wantedPowers(publicGroups, call.level);
+      const had = await directMembers(local, session);
+      for (const { id, power } of want) {
+        const current = had.find((m) => m.id === id)?.power;
+        if (current === power) continue;
+        if (current) {
+          await withFreed(agent(id), (who) => doc.revokeMember(who));
+        }
+        if (power) {
+          await withFreed(agent(id), (who) =>
+            withFreed(toPower(power), (p) => doc.addMember(who, p))
+          );
+        }
+      }
+      return;
+    }
   }
+}
+
+/**
+ * Everyone with access to `session`'s document, directly or through groups,
+ * leaving out the public groups and whoever reaches it only through them:
+ * every Patchwork device holds the keys. Through a group, a member's power
+ * is the lesser of the group's and theirs in it.
+ */
+async function peopleOf(
+  local: LocalKeyhive,
+  publicGroups: PublicGroups,
+  session: KeyhiveSession,
+  doc: DocKeyhive
+): Promise<HiveMember[]> {
+  const isPublic = new Set(Object.values(publicGroups));
+  const direct = (await directMembers(local, session)).filter(
+    (m) => !isPublic.has(m.id)
+  );
+  // a device that reaches the document through a key doesn't hold it
+  if (direct.length === 0) {
+    return (await membersOf(doc)).filter((m) => !isPublic.has(m.id));
+  }
+  const best = new Map<string, HivePower>();
+  const offer = (id: string, power: HivePower) => {
+    const had = best.get(id);
+    if (!had || POWERS.indexOf(power) > POWERS.indexOf(had))
+      best.set(id, power);
+  };
+  await local.queue.run(async () => {
+    const keyhive = local.keyhive();
+    for (const member of direct) {
+      const group = await withFreed(
+        new GroupId(fromHex(member.id.replace(/^0x/, ""))),
+        (id) => keyhive.getGroup(id)
+      );
+      if (!group) {
+        offer(member.id, member.power);
+        continue;
+      }
+      try {
+        for (const { id, power } of memberships(
+          await group.transitiveMembers()
+        )) {
+          offer(id, lesser(power, member.power));
+        }
+      } finally {
+        group.free();
+      }
+    }
+  });
+  return [...best].map(([id, power]) => ({ id, power }));
+}
+
+const lesser = (a: HivePower, b: HivePower) =>
+  POWERS.indexOf(a) < POWERS.indexOf(b) ? a : b;
+
+/** Everyone with access to `doc`, directly or through groups. */
+async function membersOf(doc: DocKeyhive): Promise<HiveMember[]> {
+  return memberships(await doc.members());
+}
+
+/** Keyhive's memberships as plain values, each freed. */
+function memberships(
+  members: Awaited<ReturnType<DocKeyhive["members"]>>
+): HiveMember[] {
+  return members.map((membership): HiveMember => {
+    const who = membership.who;
+    const id = who.id;
+    const can = membership.can;
+    try {
+      return { id: id.toString(), power: powerName(can) };
+    } finally {
+      for (const object of [can, id, who, membership]) object.free();
+    }
+  });
+}
+
+/**
+ * What each public group may do with `session`'s document, directly or
+ * through groups. Asked of keyhive, not the document, which a device that
+ * reaches it through a key doesn't hold.
+ */
+function groupPowers(
+  local: LocalKeyhive,
+  publicGroups: PublicGroups,
+  session: KeyhiveSession
+): Promise<HiveMember[]> {
+  return local.queue.run(async () => {
+    const keyhive = local.keyhive();
+    const out: HiveMember[] = [];
+    await withFreed(new DocumentId(idBytes(session.id)), async (doc) => {
+      for (const id of Object.values(publicGroups)) {
+        const power = await withFreed(agent(id), (who) =>
+          keyhive.accessForDoc(who, doc)
+        );
+        const name = maybePowerName(power);
+        if (name) out.push({ id, power: name });
+      }
+    });
+    return out;
+  });
+}
+
+/**
+ * Who `session`'s document names as members itself: the public groups are
+ * there when it's public, which `members()` (transitive) doesn't say.
+ */
+function directMembers(
+  local: LocalKeyhive,
+  session: KeyhiveSession
+): Promise<HiveMember[]> {
+  return local.queue.run(async () => {
+    const keyhive = local.keyhive();
+    const id = new DocumentId(idBytes(session.id));
+    try {
+      const document = await keyhive.getDocument(id);
+      if (!document) return [];
+      try {
+        const members = await document.members();
+        return members.map(({ who, can }) => {
+          try {
+            return { id: who.toString(), power: powerName(can) };
+          } finally {
+            who.free();
+            can.free();
+          }
+        });
+      } finally {
+        document.free();
+      }
+    } finally {
+      id.free();
+    }
+  });
 }
 
 /** `f(object)`, then free `object`. */

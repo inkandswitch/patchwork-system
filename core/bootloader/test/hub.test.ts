@@ -8,6 +8,7 @@ import "@automerge/subduction";
 import "@keyhive/keyhive";
 import { DummySubductionStorageAdapter } from "@automerge/automerge-repo-subduction/helpers/DummySubductionStorageAdapter.js";
 import { parseAutomergeUrl, Repo } from "@automerge/automerge-repo/slim";
+import { commitId, sedimentreeId } from "@automerge/automerge-repo/sedimentree";
 import { docHive } from "@inkandswitch/patchwork-filesystem";
 import { describe, expect, it, vi } from "vitest";
 import { createHub, type Hub } from "../src/hub/hub.js";
@@ -223,6 +224,112 @@ describe("a tab's handle.keyhive()", () => {
     } finally {
       await t2.close();
       await second.close();
+    }
+  });
+});
+
+describe("public docs", () => {
+  it("are set from a tab, and reach another device through the keys", async () => {
+    const owner = await createHub({
+      syncServer: { url: OFFLINE },
+      storagePrefix: "owner",
+      stores: stores(),
+    });
+    const other = await createHub({
+      syncServer: { url: OFFLINE },
+      storagePrefix: "other",
+      stores: stores(),
+    });
+    const t = await tab(owner);
+    // what a sync server would carry between them: keyhive's state
+    const carry = async () =>
+      other.backend
+        .keyhive()
+        .access()
+        .ingestArchive(await owner.backend.keyhive().access().toArchive());
+    try {
+      const handle = await t.repo.create({ n: 1 });
+      const hive = handle.keyhive();
+      const id = parseAutomergeUrl(handle.url).binaryDocumentId;
+      expect(await hive.publicAccess()).toBe("none");
+      await carry();
+      expect(await other.hive.canRead(id)).toBe(false);
+
+      await hive.setPublicAccess("read");
+      expect(await hive.publicAccess()).toBe("read");
+      // the public groups aren't people
+      expect(await hive.members()).toEqual([
+        { id: owner.hive.id, power: "admin" },
+      ]);
+      await carry();
+      expect(await other.hive.canRead(id)).toBe(true);
+      expect(await other.hive.canWrite(id)).toBe(false);
+
+      await hive.setPublicAccess("edit");
+      expect(await hive.publicAccess()).toBe("edit");
+      await carry();
+      expect(await other.hive.canRead(id)).toBe(true);
+      expect(await other.hive.canWrite(id)).toBe(true);
+
+      // the other device joins the doc's keys before it writes, or keyhive
+      // couldn't encrypt for it and the write would wait for good
+      const record = {
+        kind: "commit" as const,
+        id: commitId(crypto.getRandomValues(new Uint8Array(32))),
+        parents: [],
+        blob: new Uint8Array([1, 2, 3]),
+      };
+      await expect(
+        Promise.race([
+          other.backend.store(sedimentreeId(id), [record]).then(() => "stored"),
+          new Promise((r) => setTimeout(() => r("waiting"), 5_000)),
+        ])
+      ).resolves.toBe("stored");
+
+      await hive.setPublicAccess("read");
+      expect(await hive.publicAccess()).toBe("read");
+      await hive.setPublicAccess("none");
+      expect(await hive.publicAccess()).toBe("none");
+      expect(await hive.members()).toEqual([
+        { id: owner.hive.id, power: "admin" },
+      ]);
+      await expect(hive.setPublicAccess("all" as "read")).rejects.toThrow(
+        /no such public access/
+      );
+    } finally {
+      await t.close();
+      await other.close();
+      await owner.close();
+    }
+  });
+
+  it("send the public groups' keyhive ops to every peer", async () => {
+    const hub = await createHub({
+      syncServer: { url: OFFLINE },
+      storagePrefix: "test",
+      stores: stores(),
+    });
+    const stranger = await createHub({
+      syncServer: { url: OFFLINE },
+      storagePrefix: "stranger",
+      stores: stores(),
+    });
+    try {
+      const card = await stranger.hive.contactCard();
+      await hub.hive.receiveContactCard(card);
+      const strangerId = Uint8Array.from(
+        stranger.hive.id.slice(2).match(/../g)!,
+        (pair) => parseInt(pair, 16)
+      );
+      // keyhive alone has only the stranger's own prekey op for them
+      const events = await hub.backend
+        .keyhive()
+        .access()
+        .eventsForAgent(strangerId);
+      expect(events.size).toBeGreaterThan(1);
+    } finally {
+      await stranger.close();
+      await hub.close();
     }
   });
 });

@@ -42,6 +42,8 @@ export const portKeyhive = defineExtension<PortKeyhiveSpec>({
         accessFor: (id) => call({ method: "accessFor", id }),
         myAccess: () => call({ method: "myAccess" }),
         pendingCount: () => call({ method: "pendingCount" }),
+        publicAccess: () => call({ method: "publicAccess" }),
+        setPublicAccess: (level) => call({ method: "setPublicAccess", level }),
       };
     },
   },
