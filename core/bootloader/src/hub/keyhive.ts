@@ -39,10 +39,12 @@ export async function loadKeyhiveBackend({
   syncServerUrl: string;
   log: (...args: unknown[]) => void;
 }): Promise<{ backend: KeyhiveBackend; hive: HubHive; server: string }> {
-  const [{ KeyhiveBackend }, k] = await Promise.all([
-    import("@automerge/automerge-repo-keyhive"),
-    import("@keyhive/keyhive/slim"),
-  ]);
+  // Destructured from the import itself, so the bundler can drop what this
+  // doesn't use: automerge-repo-keyhive's `initKeyhiveWasm` comes with
+  // keyhive's whole wasm as base64, and wasm.ts starts keyhive from the
+  // emitted file instead.
+  const { KeyhiveBackend } = await import("@automerge/automerge-repo-keyhive");
+  const k = await import("@keyhive/keyhive/slim");
   const card = k.ContactCard.fromBytes(
     await loadServerContactCard(syncServerUrl, kv)
   );

@@ -31,7 +31,7 @@ minimumReleaseAgeExclude:
 catalog:
   "@automerge/automerge": 3.5.0
   "@automerge/automerge-repo": 3.0.0-rc.1
-  "@automerge/automerge-repo-keyhive": 0.9.1-keyhive.0
+  "@automerge/automerge-repo-keyhive": 0.9.1-keyhive.1
   "@automerge/automerge-repo-react-hooks": 3.0.0-rc.1
   "@automerge/automerge-repo-subduction": 3.0.0-rc.1
   "@automerge/automerge-repo-subduction-network-websocket": 3.0.0-rc.1

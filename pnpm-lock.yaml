@@ -37,7 +37,7 @@ catalogs:
 overrides:
   '@automerge/automerge': 3.5.0
   '@automerge/automerge-repo': 3.0.0-rc.1
-  '@automerge/automerge-repo-keyhive': 0.9.1-keyhive.0
+  '@automerge/automerge-repo-keyhive': 0.9.1-keyhive.1
   '@automerge/automerge-repo-react-hooks': 3.0.0-rc.1
   '@automerge/automerge-repo-subduction': 3.0.0-rc.1
   '@automerge/automerge-repo-subduction-network-websocket': 3.0.0-rc.1
@@ -79,8 +79,8 @@ importers:
         specifier: 3.0.0-rc.1
         version: 3.0.0-rc.1
       '@automerge/automerge-repo-keyhive':
-        specifier: 0.9.1-keyhive.0
-        version: 0.9.1-keyhive.0
+        specifier: 0.9.1-keyhive.1
+        version: 0.9.1-keyhive.1
       '@automerge/automerge-repo-subduction':
         specifier: 3.0.0-rc.1
         version: 3.0.0-rc.1
@@ -139,6 +139,9 @@ importers:
         specifier: ^0.1.4
         version: 0.1.4
     devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.13.3
       esbuild:
         specifier: ^0.23.1
         version: 0.23.1
@@ -162,8 +165,8 @@ importers:
         specifier: 3.0.0-rc.1
         version: 3.0.0-rc.1
       '@automerge/automerge-repo-keyhive':
-        specifier: 0.9.1-keyhive.0
-        version: 0.9.1-keyhive.0
+        specifier: 0.9.1-keyhive.1
+        version: 0.9.1-keyhive.1
       '@automerge/automerge-repo-subduction':
         specifier: 3.0.0-rc.1
         version: 3.0.0-rc.1
@@ -247,8 +250,8 @@ importers:
         specifier: 3.0.0-rc.1
         version: 3.0.0-rc.1
       '@automerge/automerge-repo-keyhive':
-        specifier: 0.9.1-keyhive.0
-        version: 0.9.1-keyhive.0
+        specifier: 0.9.1-keyhive.1
+        version: 0.9.1-keyhive.1
       '@automerge/automerge-repo-subduction':
         specifier: 3.0.0-rc.1
         version: 3.0.0-rc.1
@@ -361,8 +364,8 @@ importers:
         specifier: 3.0.0-rc.1
         version: 3.0.0-rc.1
       '@automerge/automerge-repo-keyhive':
-        specifier: 0.9.1-keyhive.0
-        version: 0.9.1-keyhive.0
+        specifier: 0.9.1-keyhive.1
+        version: 0.9.1-keyhive.1
       '@inkandswitch/patchwork-elements':
         specifier: workspace:^
         version: link:../../core/elements
@@ -480,8 +483,8 @@ importers:
 
 packages:
 
-  '@automerge/automerge-repo-keyhive@0.9.1-keyhive.0':
-    resolution: {integrity: sha512-eDkVeCvwBsAdbG88sdeReFGFi83fiF4umjz0k4cxuLADFq+NgMwn6JrfomT6REvIeFq/ES/d4CerN9eQ9Bx7CA==}
+  '@automerge/automerge-repo-keyhive@0.9.1-keyhive.1':
+    resolution: {integrity: sha512-jsfDOKwChgjNg/VG+gQOzU1FmgTxI3vXvokh9N5oWx78oQaD587s1l/Js9n8wf9n92vzvk0LAMhRbHEbc6OopQ==}
     engines: {node: '>=22.13'}
 
   '@automerge/automerge-repo-react-hooks@3.0.0-rc.1':
@@ -2046,7 +2049,7 @@ packages:
 
 snapshots:
 
-  '@automerge/automerge-repo-keyhive@0.9.1-keyhive.0':
+  '@automerge/automerge-repo-keyhive@0.9.1-keyhive.1':
     dependencies:
       '@automerge/automerge-repo': 3.0.0-rc.1
       '@automerge/automerge-repo-subduction': 3.0.0-rc.1

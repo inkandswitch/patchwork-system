@@ -164,12 +164,8 @@ describe("a tab's keyhive", () => {
     expect(members).toContainEqual({ id: hex(key.reader!.toBytes()), power: "Read" });
   });
 
-  // FIXME: B receives the records (its backend's `pendingCount` goes to 2)
-  // and `canRead` is true once the key is imported, but it never decrypts
-  // them, so `find` times out. That's so for the edit made after publishing
-  // too, which the reader's CGKA leaf should open. With automerge-repo-keyhive
-  // 0.9.1-keyhive.0 and keyhive 0.11.0; unskip once it reads.
-  it.skip("reads what another device published, once it imports the key", async () => {
+  // The holder has only Relay as itself; it reads as the key's reader.
+  it("reads what another device published, once it imports the key", async () => {
     const [toB, fromA] = linked();
     const a = await worker([toB]);
     const b = await worker([fromA]);

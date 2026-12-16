@@ -11,7 +11,7 @@
 "@inkandswitch/patchwork-providers-solid": patch
 ---
 
-Patchwork runs on automerge-repo 3 and keyhive. `@automerge/automerge-repo`, `-subduction`, `-subduction-network-websocket`, `-subduction-storage-indexeddb`, `-react-hooks` and `@automerge/react` are pinned to 3.0.0-rc.1, `@automerge/automerge-repo-keyhive` to 0.9.1-keyhive.0, `@keyhive/keyhive` to 0.11.0, `@automerge/subduction` to 0.29.0-automerge-repo-niceties.1 and `@automerge/automerge` stays at 3.5.0. automerge-repo 2's network, storage and `vanillajs` packages, `@automerge/automerge-subduction` and the `@chee/*` fork are gone.
+Patchwork runs on automerge-repo 3 and keyhive. `@automerge/automerge-repo`, `-subduction`, `-subduction-network-websocket`, `-subduction-storage-indexeddb`, `-react-hooks` and `@automerge/react` are pinned to 3.0.0-rc.1, `@automerge/automerge-repo-keyhive` to 0.9.1-keyhive.1, `@keyhive/keyhive` to 0.11.0, `@automerge/subduction` to 0.29.0-automerge-repo-niceties.1 and `@automerge/automerge` stays at 3.5.0. automerge-repo 2's network, storage and `vanillajs` packages, `@automerge/automerge-subduction` and the `@chee/*` fork are gone.
 
 **One node per origin.** automerge-repo 3 allows one live backend per IndexedDB database, so the automerge SharedWorker holds the origin's one backend, its IndexedDB and its socket to the sync server. Each tab's `Repo` runs on a `PortBackend` that forwards to the worker over a MessagePort and carries on with each replacement worker. Tabs load only automerge's wasm. Documents are stored in new databases (`<prefix>-documents`, `<prefix>-keyhive-documents`, `<prefix>-hub`); nothing is migrated from automerge-repo 2's.
 
