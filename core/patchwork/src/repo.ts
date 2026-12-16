@@ -64,6 +64,8 @@ function workerHive(backend: PortBackend, id: string): PatchworkHive {
     onChange: (listener) => backend.onHiveChange(listener),
     contactCard: () =>
       backend.call<Uint8Array>({ op: "hive", method: "contactCard" }),
+    receiveContactCard: (card) =>
+      backend.call<string>({ op: "hive", method: "receiveContactCard", card }),
   };
 }
 

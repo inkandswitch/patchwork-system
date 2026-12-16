@@ -215,6 +215,15 @@ function hubHive(local: LocalKeyhive): HubHive {
         card.free();
       }
     },
+    receiveContactCard: (bytes) =>
+      withFreed(ContactCard.fromBytes(bytes), async (card) => {
+        const id = await local.receiveContactCard(card);
+        try {
+          return id.toString();
+        } finally {
+          id.free();
+        }
+      }),
     // the backend's sessions are keyhive's
     docKeyhive: (session, call) =>
       answerDocKeyhive(local, session as KeyhiveSession, call),
@@ -239,9 +248,10 @@ async function answerDocKeyhive(
       );
     case "addMemberFromContactCard":
       return withFreed(ContactCard.fromBytes(call.card), (card) =>
-        withFreed(toPower(call.power), (p) =>
-          doc.addMemberFromContactCard(card, p)
-        )
+        withFreed(toPower(call.power), async (p) => {
+          await doc.addMemberFromContactCard(card, p);
+          return withFreed(card.individualId, (id) => id.toString());
+        })
       );
     case "revokeMember":
       return withFreed(agent(call.id), (id) => doc.revokeMember(id));

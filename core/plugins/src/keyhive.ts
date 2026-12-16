@@ -21,6 +21,12 @@ export interface PatchworkHive {
    * who has a document, for them to add this device as a member.
    */
   contactCard(): Promise<Uint8Array>;
+  /**
+   * Take in someone's contact card without granting them anything, and
+   * return their keyhive id. Keyhive keeps them, across restarts, so
+   * `addMember(id, …)` works for them on any document from then on.
+   */
+  receiveContactCard(card: Uint8Array): Promise<string>;
 }
 
 /** How much a member may do with a document, least first. */
@@ -41,8 +47,11 @@ export type HiveMember = {
 export interface PatchworkDocHive {
   /** Grant access to someone keyhive already knows, by their `id`. */
   addMember(id: string, power: HivePower): Promise<void>;
-  /** Take in someone's contact card (from `hive.contactCard()`) and grant them access. */
-  addMemberFromContactCard(card: Uint8Array, power: HivePower): Promise<void>;
+  /**
+   * Take in someone's contact card (from `hive.contactCard()`), grant them
+   * access, and return their keyhive id.
+   */
+  addMemberFromContactCard(card: Uint8Array, power: HivePower): Promise<string>;
   /**
    * Revoke a member's access. Writes the worker hasn't stored yet aren't
    * covered by the revocation.

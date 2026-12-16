@@ -23,6 +23,8 @@ export type BackendCall =
   | { op: "hive"; method: "canRead" | "canWrite"; url: string }
   /** A contact card for this device, with a new prekey. */
   | { op: "hive"; method: "contactCard" }
+  /** Take in someone's contact card; answers with their keyhive id. */
+  | { op: "hive"; method: "receiveContactCard"; card: Uint8Array }
   /** `handle.keyhive()` on the document a session has open. */
   | { op: "docKeyhive"; session: number; call: DocKeyhiveCall }
   | { op: "info" }

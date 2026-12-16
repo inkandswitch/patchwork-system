@@ -29,6 +29,8 @@ export interface HubHive {
   onChange(listener: () => void): () => void;
   /** A contact card for this device, with a new prekey. */
   contactCard(): Promise<Uint8Array>;
+  /** Take in someone's contact card and return their keyhive id. */
+  receiveContactCard(card: Uint8Array): Promise<string>;
   /** Answer `call` about the document `session`, one of the backend's, has open. */
   docKeyhive(
     session: SedimentreeSession,
@@ -131,6 +133,9 @@ export function serveClient(port: MessagePort, options: ServeOptions): void {
       case "hive": {
         if (!hive) throw new Error("this worker has no keyhive");
         if (body.method === "contactCard") return hive.contactCard();
+        if (body.method === "receiveContactCard") {
+          return hive.receiveContactCard(body.card);
+        }
         const id = parseAutomergeUrl(body.url as AutomergeUrl).binaryDocumentId;
         return body.method === "canRead" ? hive.canRead(id) : hive.canWrite(id);
       }

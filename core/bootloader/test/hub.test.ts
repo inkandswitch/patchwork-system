@@ -143,7 +143,9 @@ describe("a tab's handle.keyhive()", () => {
       t.backend.onHiveChange(changed);
       const card = await friend.hive.contactCard();
       expect(card).toBeInstanceOf(Uint8Array);
-      await hive.addMemberFromContactCard(card, "read");
+      expect(await hive.addMemberFromContactCard(card, "read")).toBe(
+        friend.hive.id
+      );
       expect(await hive.accessFor(friend.hive.id)).toBe("read");
       expect(await hive.members()).toEqual(
         expect.arrayContaining([
@@ -177,6 +179,50 @@ describe("a tab's handle.keyhive()", () => {
       await t.close();
       await friend.close();
       await hub.close();
+    }
+  });
+
+  it("keeps a received card, so its owner can be added by id later", async () => {
+    const kept = stores();
+    const friend = await createHub({
+      syncServer: { url: OFFLINE },
+      storagePrefix: "friend",
+      stores: stores(),
+    });
+    const card = await friend.hive.contactCard();
+    await friend.close();
+
+    const first = await createHub({
+      syncServer: { url: OFFLINE },
+      storagePrefix: "owner",
+      stores: kept,
+    });
+    const t1 = await tab(first);
+    const received = await t1.backend.call<string>({
+      op: "hive",
+      method: "receiveContactCard",
+      card,
+    });
+    expect(received).toBe(friend.hive.id);
+    await t1.close();
+    await first.close();
+
+    // no card from here on: a restart, then two documents
+    const second = await createHub({
+      syncServer: { url: OFFLINE },
+      storagePrefix: "owner",
+      stores: kept,
+    });
+    const t2 = await tab(second);
+    try {
+      for (const power of ["read", "edit"] as const) {
+        const handle = await t2.repo.create({ n: 1 });
+        await handle.keyhive().addMember(friend.hive.id, power);
+        expect(await handle.keyhive().accessFor(friend.hive.id)).toBe(power);
+      }
+    } finally {
+      await t2.close();
+      await second.close();
     }
   });
 });
