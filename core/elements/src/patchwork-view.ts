@@ -1,5 +1,5 @@
 import type { AutomergeUrl, Repo } from "@automerge/automerge-repo/slim";
-import type { AutomergeRepoKeyhiveBase as AutomergeRepoKeyhive } from "@automerge/automerge-repo-keyhive";
+import type { PatchworkHive } from "@inkandswitch/patchwork-filesystem";
 import { gateOnAccess } from "./keyhive-access.js";
 import {
   isKeyhiveDoc,
@@ -82,7 +82,7 @@ export type RegisterPatchworkViewElementParams = {
    */
   repo: Repo;
   /** Handed to legacy-mode tools as `element.hive`. */
-  hive?: AutomergeRepoKeyhive;
+  hive?: PatchworkHive;
 };
 
 // Every `<patchwork-view>`, component or legacy tool. `repo` (the element's
@@ -113,7 +113,7 @@ declare global {
 }
 
 export type LegacyPatchworkViewElement = PatchworkViewElementBase & {
-  hive?: AutomergeRepoKeyhive;
+  hive?: PatchworkHive;
 };
 
 export function registerPatchworkViewElement(
@@ -220,7 +220,7 @@ export function registerPatchworkViewElement(
 
       connectedCallback() {
         this.#capturedParent = this.parentElement;
-        (this as { hive?: AutomergeRepoKeyhive }).hive = params.hive;
+        (this as { hive?: PatchworkHive }).hive = params.hive;
         this.#component = this.getAttribute(ATTRS.component);
         this.#url = this.getAttribute(ATTRS.url) as AutomergeUrl | null;
         // A same-task remove-and-reinsert (keyed reorder, `insertBefore`)
@@ -371,24 +371,30 @@ export function registerPatchworkViewElement(
           // Access is confirmed, but the doc's content may not have synced
           // yet.
           if (params.hive && isKeyhiveDoc(url)) {
-            const progress = params.repo.findWithProgress(url);
-            const initial = progress.peek();
-            if (initial.state === "failed") {
+            const query = params.repo.query(url);
+            const initial = query.state();
+            if (initial.status === "failed") {
               this.#onLoadFailed(url, initial.error, epoch);
               return;
             }
-            if (initial.state !== "ready") {
+            if (initial.status !== "ready") {
               this.#state = State.unable;
-              if (initial.state === "unavailable") {
+              if (
+                initial.status === "unavailable" ||
+                initial.status === "deleted"
+              ) {
                 this.#onUnavailable(url, epoch);
               }
-              const unsubscribe = progress.subscribe((queryState) => {
+              const unsubscribe = query.subscribe((queryState) => {
                 if (epoch !== this.#initEpoch) return;
-                if (queryState.state === "ready") {
+                if (queryState.status === "ready") {
                   void this.#restart();
-                } else if (queryState.state === "unavailable") {
+                } else if (
+                  queryState.status === "unavailable" ||
+                  queryState.status === "deleted"
+                ) {
                   this.#onUnavailable(url, epoch);
-                } else if (queryState.state === "failed") {
+                } else if (queryState.status === "failed") {
                   this.#onLoadFailed(url, queryState.error, epoch);
                 }
               });

@@ -36,35 +36,16 @@ catalogs:
 
 overrides:
   '@automerge/automerge': 3.5.0
-  '@automerge/automerge-repo': npm:@chee/automerge-repo@2.6.0-rabbit.2
-  '@automerge/automerge-repo-keyhive': 0.8.0-alpha.1
-  '@automerge/automerge-repo-network-broadcastchannel': npm:@chee/automerge-repo-network-broadcastchannel@2.6.0-rabbit.2
-  '@automerge/automerge-repo-network-messagechannel': npm:@chee/automerge-repo-network-messagechannel@2.6.0-rabbit.2
-  '@automerge/automerge-repo-network-websocket': npm:@chee/automerge-repo-network-websocket@2.6.0-rabbit.2
-  '@automerge/automerge-repo-react-hooks': npm:@chee/automerge-repo-react-hooks@2.6.0-rabbit.2
-  '@automerge/automerge-repo-storage-indexeddb': npm:@chee/automerge-repo-storage-indexeddb@2.6.0-rabbit.2
-  '@automerge/automerge-subduction': 0.21.0
-  '@automerge/react': 2.6.0-subduction.49
-  '@automerge/vanillajs': npm:@chee/automerge-vanillajs@2.6.0-rabbit.2
-  '@keyhive/keyhive': 0.6.0
+  '@automerge/automerge-repo': 3.0.0-rc.1
+  '@automerge/automerge-repo-keyhive': 0.9.1-keyhive.0
+  '@automerge/automerge-repo-react-hooks': 3.0.0-rc.1
+  '@automerge/automerge-repo-subduction': 3.0.0-rc.1
+  '@automerge/automerge-repo-subduction-network-websocket': 3.0.0-rc.1
+  '@automerge/automerge-repo-subduction-storage-indexeddb': 3.0.0-rc.1
+  '@automerge/react': 3.0.0-rc.1
+  '@automerge/subduction': 0.29.0-automerge-repo-niceties.1
+  '@keyhive/keyhive': 0.11.0
   solid-automerge: ^2.0.1
-  '@automerge/automerge-repo-keyhive@0.6.0-alpha.1>@automerge/automerge-repo': 2.6.0-subduction.48
-  '@automerge/automerge-repo-keyhive@0.6.0-alpha.1>@automerge/automerge-repo-network-websocket': 2.6.0-subduction.48
-  '@automerge/automerge-repo-keyhive@0.6.0-alpha.1>@automerge/automerge-subduction': 0.16.1
-  '@automerge/automerge-repo-keyhive@0.6.0-alpha.1>@keyhive/keyhive': 0.3.0-alpha.1
-  '@automerge/automerge-repo@2.6.0-subduction.48>@automerge/automerge-subduction': 0.16.1
-  '@automerge/automerge-repo-network-broadcastchannel@2.6.0-subduction.48>@automerge/automerge-repo': 2.6.0-subduction.48
-  '@automerge/automerge-repo-network-messagechannel@2.6.0-subduction.48>@automerge/automerge-repo': 2.6.0-subduction.48
-  '@automerge/automerge-repo-network-websocket@2.6.0-subduction.48>@automerge/automerge-repo': 2.6.0-subduction.48
-  '@automerge/automerge-repo-storage-indexeddb@2.6.0-subduction.48>@automerge/automerge-repo': 2.6.0-subduction.48
-  '@automerge/vanillajs@2.6.0-subduction.48>@automerge/automerge-repo': 2.6.0-subduction.48
-  '@automerge/vanillajs@2.6.0-subduction.48>@automerge/automerge-repo-network-broadcastchannel': 2.6.0-subduction.48
-  '@automerge/vanillajs@2.6.0-subduction.48>@automerge/automerge-repo-network-messagechannel': 2.6.0-subduction.48
-  '@automerge/vanillajs@2.6.0-subduction.48>@automerge/automerge-repo-network-websocket': 2.6.0-subduction.48
-  '@automerge/vanillajs@2.6.0-subduction.48>@automerge/automerge-repo-storage-indexeddb': 2.6.0-subduction.48
-
-patchedDependencies:
-  '@automerge/automerge-repo@2.6.0-subduction.48': 3560381ba62410bed0716e7ef08af4200bcf8c0af4aa0794c1d5d05d23e97d5e
 
 importers:
 
@@ -95,29 +76,23 @@ importers:
         specifier: 3.5.0
         version: 3.5.0
       '@automerge/automerge-repo':
-        specifier: npm:@chee/automerge-repo@2.6.0-rabbit.2
-        version: '@chee/automerge-repo@2.6.0-rabbit.2'
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
       '@automerge/automerge-repo-keyhive':
-        specifier: 0.8.0-alpha.1
-        version: 0.8.0-alpha.1(ws@8.21.1)
-      '@automerge/automerge-repo-network-broadcastchannel':
-        specifier: npm:@chee/automerge-repo-network-broadcastchannel@2.6.0-rabbit.2
-        version: '@chee/automerge-repo-network-broadcastchannel@2.6.0-rabbit.2'
-      '@automerge/automerge-repo-network-messagechannel':
-        specifier: npm:@chee/automerge-repo-network-messagechannel@2.6.0-rabbit.2
-        version: '@chee/automerge-repo-network-messagechannel@2.6.0-rabbit.2'
-      '@automerge/automerge-repo-network-websocket':
-        specifier: npm:@chee/automerge-repo-network-websocket@2.6.0-rabbit.2
-        version: '@chee/automerge-repo-network-websocket@2.6.0-rabbit.2'
-      '@automerge/automerge-repo-storage-indexeddb':
-        specifier: npm:@chee/automerge-repo-storage-indexeddb@2.6.0-rabbit.2
-        version: '@chee/automerge-repo-storage-indexeddb@2.6.0-rabbit.2'
-      '@automerge/automerge-subduction':
-        specifier: 0.21.0
-        version: 0.21.0
-      '@automerge/vanillajs':
-        specifier: npm:@chee/automerge-vanillajs@2.6.0-rabbit.2
-        version: '@chee/automerge-vanillajs@2.6.0-rabbit.2'
+        specifier: 0.9.1-keyhive.0
+        version: 0.9.1-keyhive.0
+      '@automerge/automerge-repo-subduction':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
+      '@automerge/automerge-repo-subduction-network-websocket':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1(@automerge/automerge-repo-subduction@3.0.0-rc.1)(@automerge/automerge-repo@3.0.0-rc.1)
+      '@automerge/automerge-repo-subduction-storage-indexeddb':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1(@automerge/automerge-repo-subduction@3.0.0-rc.1)
+      '@automerge/subduction':
+        specifier: 0.29.0-automerge-repo-niceties.1
+        version: 0.29.0-automerge-repo-niceties.1
       '@codemirror/commands':
         specifier: 'catalog:'
         version: 6.10.4
@@ -143,8 +118,8 @@ importers:
         specifier: workspace:^
         version: link:../../packages/providers/core
       '@keyhive/keyhive':
-        specifier: 0.6.0
-        version: 0.6.0
+        specifier: 0.11.0
+        version: 0.11.0
       '@types/debug':
         specifier: ^4.1.13
         version: 4.1.13
@@ -176,9 +151,6 @@ importers:
 
   core/elements:
     dependencies:
-      '@automerge/automerge-repo':
-        specifier: npm:@chee/automerge-repo@2.6.0-rabbit.2
-        version: '@chee/automerge-repo@2.6.0-rabbit.2'
       debug:
         specifier: ^4.4.3
         version: 4.4.3
@@ -186,12 +158,18 @@ importers:
       '@automerge/automerge':
         specifier: 3.5.0
         version: 3.5.0
+      '@automerge/automerge-repo':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
       '@automerge/automerge-repo-keyhive':
-        specifier: 0.8.0-alpha.1
-        version: 0.8.0-alpha.1(ws@8.21.1)
-      '@automerge/automerge-subduction':
-        specifier: 0.21.0
-        version: 0.21.0
+        specifier: 0.9.1-keyhive.0
+        version: 0.9.1-keyhive.0
+      '@automerge/automerge-repo-subduction':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
+      '@automerge/subduction':
+        specifier: 0.29.0-automerge-repo-niceties.1
+        version: 0.29.0-automerge-repo-niceties.1
       '@inkandswitch/patchwork-filesystem':
         specifier: workspace:^
         version: link:../filesystem
@@ -229,8 +207,8 @@ importers:
         specifier: 3.5.0
         version: 3.5.0
       '@automerge/automerge-repo':
-        specifier: npm:@chee/automerge-repo@2.6.0-rabbit.2
-        version: '@chee/automerge-repo@2.6.0-rabbit.2'
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
       debug:
         specifier: ^4.4.3
         version: 4.4.3
@@ -241,12 +219,12 @@ importers:
         specifier: ^2.0.3
         version: 2.0.3
     devDependencies:
-      '@automerge/automerge-repo-network-messagechannel':
-        specifier: npm:@chee/automerge-repo-network-messagechannel@2.6.0-rabbit.2
-        version: '@chee/automerge-repo-network-messagechannel@2.6.0-rabbit.2'
-      '@automerge/automerge-subduction':
-        specifier: 0.21.0
-        version: 0.21.0
+      '@automerge/automerge-repo-subduction':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
+      '@automerge/subduction':
+        specifier: 0.29.0-automerge-repo-niceties.1
+        version: 0.29.0-automerge-repo-niceties.1
       '@types/debug':
         specifier: ^4.1.13
         version: 4.1.13
@@ -262,51 +240,27 @@ importers:
 
   core/patchwork:
     dependencies:
-      '@ark-0.6/automerge-repo':
-        specifier: npm:@automerge/automerge-repo@2.6.0-subduction.48
-        version: '@automerge/automerge-repo@2.6.0-subduction.48(patch_hash=3560381ba62410bed0716e7ef08af4200bcf8c0af4aa0794c1d5d05d23e97d5e)'
-      '@ark-0.6/automerge-repo-keyhive':
-        specifier: npm:@automerge/automerge-repo-keyhive@0.6.0-alpha.1
-        version: '@automerge/automerge-repo-keyhive@0.6.0-alpha.1(ws@8.21.1)'
-      '@ark-0.6/automerge-repo-network-broadcastchannel':
-        specifier: npm:@automerge/automerge-repo-network-broadcastchannel@2.6.0-subduction.48
-        version: '@automerge/automerge-repo-network-broadcastchannel@2.6.0-subduction.48'
-      '@ark-0.6/automerge-repo-network-messagechannel':
-        specifier: npm:@automerge/automerge-repo-network-messagechannel@2.6.0-subduction.48
-        version: '@automerge/automerge-repo-network-messagechannel@2.6.0-subduction.48'
-      '@ark-0.6/automerge-repo-network-websocket':
-        specifier: npm:@automerge/automerge-repo-network-websocket@2.6.0-subduction.48
-        version: '@automerge/automerge-repo-network-websocket@2.6.0-subduction.48'
-      '@ark-0.6/automerge-repo-storage-indexeddb':
-        specifier: npm:@automerge/automerge-repo-storage-indexeddb@2.6.0-subduction.48
-        version: '@automerge/automerge-repo-storage-indexeddb@2.6.0-subduction.48'
-      '@ark-0.6/automerge-subduction':
-        specifier: npm:@automerge/automerge-subduction@0.16.1
-        version: '@automerge/automerge-subduction@0.16.1'
-      '@ark-0.6/keyhive':
-        specifier: npm:@keyhive/keyhive@0.3.0-alpha.1
-        version: '@keyhive/keyhive@0.3.0-alpha.1'
-      '@ark-0.6/vanillajs':
-        specifier: npm:@automerge/vanillajs@2.6.0-subduction.48
-        version: '@automerge/vanillajs@2.6.0-subduction.48'
       '@automerge/automerge':
         specifier: 3.5.0
         version: 3.5.0
       '@automerge/automerge-repo':
-        specifier: npm:@chee/automerge-repo@2.6.0-rabbit.2
-        version: '@chee/automerge-repo@2.6.0-rabbit.2'
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
       '@automerge/automerge-repo-keyhive':
-        specifier: 0.8.0-alpha.1
-        version: 0.8.0-alpha.1(ws@8.21.1)
-      '@automerge/automerge-repo-storage-indexeddb':
-        specifier: npm:@chee/automerge-repo-storage-indexeddb@2.6.0-rabbit.2
-        version: '@chee/automerge-repo-storage-indexeddb@2.6.0-rabbit.2'
-      '@automerge/automerge-subduction':
-        specifier: 0.21.0
-        version: 0.21.0
-      '@automerge/vanillajs':
-        specifier: npm:@chee/automerge-vanillajs@2.6.0-rabbit.2
-        version: '@chee/automerge-vanillajs@2.6.0-rabbit.2'
+        specifier: 0.9.1-keyhive.0
+        version: 0.9.1-keyhive.0
+      '@automerge/automerge-repo-subduction':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
+      '@automerge/automerge-repo-subduction-network-websocket':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1(@automerge/automerge-repo-subduction@3.0.0-rc.1)(@automerge/automerge-repo@3.0.0-rc.1)
+      '@automerge/automerge-repo-subduction-storage-indexeddb':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1(@automerge/automerge-repo-subduction@3.0.0-rc.1)
+      '@automerge/subduction':
+        specifier: 0.29.0-automerge-repo-niceties.1
+        version: 0.29.0-automerge-repo-niceties.1
       '@inkandswitch/patchwork-bootloader':
         specifier: workspace:^
         version: link:../bootloader
@@ -348,8 +302,8 @@ importers:
   packages/e2e:
     dependencies:
       '@playwright/test':
-        specifier: 1.59.1
-        version: 1.59.1
+        specifier: 1.64.1
+        version: 1.64.1
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -359,17 +313,19 @@ importers:
         version: 5.9.3
 
   packages/edge-handles:
-    dependencies:
-      '@automerge/automerge-repo':
-        specifier: npm:@chee/automerge-repo@2.6.0-rabbit.2
-        version: '@chee/automerge-repo@2.6.0-rabbit.2'
     devDependencies:
       '@automerge/automerge':
         specifier: 3.5.0
         version: 3.5.0
-      '@automerge/automerge-subduction':
-        specifier: 0.21.0
-        version: 0.21.0
+      '@automerge/automerge-repo':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
+      '@automerge/automerge-repo-subduction':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
+      '@automerge/subduction':
+        specifier: 0.29.0-automerge-repo-niceties.1
+        version: 0.29.0-automerge-repo-niceties.1
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -379,9 +335,6 @@ importers:
 
   packages/plugins:
     dependencies:
-      '@automerge/automerge-repo':
-        specifier: npm:@chee/automerge-repo@2.6.0-rabbit.2
-        version: '@chee/automerge-repo@2.6.0-rabbit.2'
       '@inkandswitch/patchwork-providers':
         specifier: workspace:^
         version: link:../providers/core
@@ -404,9 +357,12 @@ importers:
       '@automerge/automerge':
         specifier: 3.5.0
         version: 3.5.0
+      '@automerge/automerge-repo':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
       '@automerge/automerge-repo-keyhive':
-        specifier: 0.8.0-alpha.1
-        version: 0.8.0-alpha.1(ws@8.21.1)
+        specifier: 0.9.1-keyhive.0
+        version: 0.9.1-keyhive.0
       '@inkandswitch/patchwork-elements':
         specifier: workspace:^
         version: link:../../core/elements
@@ -421,17 +377,19 @@ importers:
         version: 20.11.0
 
   packages/providers/core:
-    dependencies:
-      '@automerge/automerge-repo':
-        specifier: npm:@chee/automerge-repo@2.6.0-rabbit.2
-        version: '@chee/automerge-repo@2.6.0-rabbit.2'
     devDependencies:
       '@automerge/automerge':
         specifier: 3.5.0
         version: 3.5.0
-      '@automerge/automerge-subduction':
-        specifier: 0.21.0
-        version: 0.21.0
+      '@automerge/automerge-repo':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
+      '@automerge/automerge-repo-subduction':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
+      '@automerge/subduction':
+        specifier: 0.29.0-automerge-repo-niceties.1
+        version: 0.29.0-automerge-repo-niceties.1
       happy-dom:
         specifier: ^20.0.0
         version: 20.11.0
@@ -444,16 +402,16 @@ importers:
 
   packages/providers/frameworks/react:
     dependencies:
-      '@automerge/automerge-repo':
-        specifier: npm:@chee/automerge-repo@2.6.0-rabbit.2
-        version: '@chee/automerge-repo@2.6.0-rabbit.2'
-      '@automerge/automerge-repo-react-hooks':
-        specifier: npm:@chee/automerge-repo-react-hooks@2.6.0-rabbit.2
-        version: '@chee/automerge-repo-react-hooks@2.6.0-rabbit.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)'
       '@inkandswitch/patchwork-providers':
         specifier: workspace:^
         version: link:../../core
     devDependencies:
+      '@automerge/automerge-repo':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
+      '@automerge/automerge-repo-react-hooks':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@types/react':
         specifier: 'catalog:'
         version: 18.3.1
@@ -466,16 +424,16 @@ importers:
 
   packages/providers/frameworks/solid:
     dependencies:
-      '@automerge/automerge-repo':
-        specifier: npm:@chee/automerge-repo@2.6.0-rabbit.2
-        version: '@chee/automerge-repo@2.6.0-rabbit.2'
       '@inkandswitch/patchwork-providers':
         specifier: workspace:^
         version: link:../../core
     devDependencies:
+      '@automerge/automerge-repo':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
       solid-automerge:
         specifier: ^2.0.1
-        version: 2.0.1(@chee/automerge-repo@2.6.0-rabbit.2)(solid-js@1.9.14)
+        version: 2.0.1(@automerge/automerge-repo@3.0.0-rc.1)(solid-js@1.9.14)
       solid-js:
         specifier: ^1.9.13
         version: 1.9.14
@@ -486,17 +444,20 @@ importers:
   sites/bench:
     dependencies:
       '@automerge/automerge-repo':
-        specifier: npm:@chee/automerge-repo@2.6.0-rabbit.2
-        version: '@chee/automerge-repo@2.6.0-rabbit.2'
-      '@automerge/automerge-repo-network-broadcastchannel':
-        specifier: npm:@chee/automerge-repo-network-broadcastchannel@2.6.0-rabbit.2
-        version: '@chee/automerge-repo-network-broadcastchannel@2.6.0-rabbit.2'
-      '@automerge/automerge-repo-storage-indexeddb':
-        specifier: npm:@chee/automerge-repo-storage-indexeddb@2.6.0-rabbit.2
-        version: '@chee/automerge-repo-storage-indexeddb@2.6.0-rabbit.2'
-      '@automerge/automerge-subduction':
-        specifier: 0.21.0
-        version: 0.21.0
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
+      '@automerge/automerge-repo-subduction':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
+      '@automerge/automerge-repo-subduction-network-websocket':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1(@automerge/automerge-repo-subduction@3.0.0-rc.1)(@automerge/automerge-repo@3.0.0-rc.1)
+      '@automerge/automerge-repo-subduction-storage-indexeddb':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1(@automerge/automerge-repo-subduction@3.0.0-rc.1)
+      '@automerge/subduction':
+        specifier: 0.29.0-automerge-repo-niceties.1
+        version: 0.29.0-automerge-repo-niceties.1
       '@inkandswitch/patchwork':
         specifier: workspace:*
         version: link:../../core/patchwork
@@ -505,8 +466,8 @@ importers:
         version: link:../../core/bootloader
     devDependencies:
       '@playwright/test':
-        specifier: 1.59.1
-        version: 1.59.1
+        specifier: 1.64.1
+        version: 1.64.1
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
@@ -519,78 +480,75 @@ importers:
 
 packages:
 
-  '@automerge/automerge-repo-keyhive@0.6.0-alpha.1':
-    resolution: {integrity: sha512-U/KVwRlKevLfqsZ37uSZgOXfQsR1pwQ0soRgq+BnERf7nhKN+LrdpK7xHDXv8Z4xTa1bAmnmCSAnvARjVZ3+Iw==}
+  '@automerge/automerge-repo-keyhive@0.9.1-keyhive.0':
+    resolution: {integrity: sha512-eDkVeCvwBsAdbG88sdeReFGFi83fiF4umjz0k4cxuLADFq+NgMwn6JrfomT6REvIeFq/ES/d4CerN9eQ9Bx7CA==}
     engines: {node: '>=22.13'}
 
-  '@automerge/automerge-repo-keyhive@0.8.0-alpha.1':
-    resolution: {integrity: sha512-CdytRHw97dxfo9ikcYLTnyXknoXwRYlSXA5goDuB9+/W+VpbZPUtaggWx6NB5/CZEqcq5Qflvkdq9AIfDLBXKg==}
+  '@automerge/automerge-repo-react-hooks@3.0.0-rc.1':
+    resolution: {integrity: sha512-n9g7fA38lJmgB8LJZU3FQOqrn3r3s6JWyJKF7ExuAVJmIHAW5Q+bI5LuNhwtBCVI43nMjR+8ZlsR5p62JgcV0A==}
+    engines: {node: '>=22.13'}
+    peerDependencies:
+      react: ^18.0.0 || ^19.0.0
+      react-dom: ^18.0.0 || ^19.0.0
+
+  '@automerge/automerge-repo-subduction-network-websocket@3.0.0-rc.1':
+    resolution: {integrity: sha512-b4/GcM4QsehJ+jTRYUknhsjEtIDcFNAW3we0/0Rw5NfdrFtl8rBGRSL6Sy8f+U8VDtNtGmNfy8CXWk7P/G3/AA==}
+    engines: {node: '>=22.13'}
+    peerDependencies:
+      '@automerge/automerge-repo': 3.0.0-rc.1
+      '@automerge/automerge-repo-subduction': 3.0.0-rc.1
+
+  '@automerge/automerge-repo-subduction-storage-indexeddb@3.0.0-rc.1':
+    resolution: {integrity: sha512-VMy6dREF6raR2V+9kWjudEsHFqoDtQCpUfLTjeCRfZyfwoSMb9GyQXMTNxJlkSzTCHy1FKvpEi9EbskUIwOODA==}
+    engines: {node: '>=22.13'}
+    peerDependencies:
+      '@automerge/automerge-repo-subduction': 3.0.0-rc.1
+
+  '@automerge/automerge-repo-subduction@3.0.0-rc.1':
+    resolution: {integrity: sha512-I3kPMXB6pEeLcStGfTgSPMOsKbZSAZ3I6UIoYtuKd2GpTfhq3U8eK8xGEiHEPiC0rYc/TuacVid6OhoS/MgwlQ==}
     engines: {node: '>=22.13'}
 
-  '@automerge/automerge-repo-network-broadcastchannel@2.6.0-subduction.48':
-    resolution: {integrity: sha512-fyq/ZqWkrYOuNrQ917KeCaRSuY6fzqH6Q4KCb5czjwKPKO2zFIGKVfK5hZjYsHGWRKuh5BzViaONHn6bJ0Jk4w==}
+  '@automerge/automerge-repo@3.0.0-rc.1':
+    resolution: {integrity: sha512-FvLLLOn+gkmioNirxZbERadIn8u9bV6NWOgcYsf/xZd/ddLeaZ5V+VWSq9oFRTtvGGmaNoKI+h5l++4KC15/Bg==}
     engines: {node: '>=22.13'}
-
-  '@automerge/automerge-repo-network-messagechannel@2.6.0-subduction.48':
-    resolution: {integrity: sha512-pf+cmCi/TWQZpqrm+iinVpIM2Ecfzp8JpGEo28SPbE2Q8+eLyO2cz1Dssnuep1+KQ8k7Dfx7aUF9AD7/6jAvTQ==}
-    engines: {node: '>=22.13'}
-
-  '@automerge/automerge-repo-network-websocket@2.6.0-subduction.48':
-    resolution: {integrity: sha512-TRKAq4iTdrSpOQYxyKZMJDJ5Civa+vONrAHBZkpK+DGShzqBB6vCdTCsrBGBF2Q63H33qQM0XYBQEQKIa/zM+Q==}
-    engines: {node: '>=22.13'}
-
-  '@automerge/automerge-repo-storage-indexeddb@2.6.0-subduction.48':
-    resolution: {integrity: sha512-7XIn/iGrAVS4ugva8m0bU1shhRtuy/fdCAgF6qaIEvbi7XQllLVn3miTTiusLaksNhnRtbMfDLUknazU+vVHew==}
-    engines: {node: '>=22.13'}
-
-  '@automerge/automerge-repo@2.6.0-subduction.48':
-    resolution: {integrity: sha512-HNS1YsD0XmQ0vtwIincF7NvEBrQuOMnk+mjCVluRiIpUFvcaVeNAFXCCyBVeXubmg88AHe+LkIQ96v/lyHZ7Wg==}
-    engines: {node: '>=22.13'}
-
-  '@automerge/automerge-subduction@0.16.1':
-    resolution: {integrity: sha512-alH7U4eYn0O7sT6hNLv7CJhNODJi+QD6qfRQTNfZCxL3Q5JZdJ8lFpdvXUkBf+I3bu0GLvVlTaYPWGrBihjpIw==}
-
-  '@automerge/automerge-subduction@0.21.0':
-    resolution: {integrity: sha512-nI5Rh1ZYZMyGhA6X2m6lmNGMwzL4iutHwdcDJ3gkdpo1WvpUlzXuLkGSYyg0eWasHuqfga5xU1o/aW+3Ij3smg==}
 
   '@automerge/automerge@3.5.0':
     resolution: {integrity: sha512-ejbqJWfXWM2QbTcUK/5ugYiQiyOP7LYVAp/RuSvthCc07oek0FClMxEuouuhjrLjVPDSI34RP1ftGc45PF7WRA==}
 
-  '@automerge/vanillajs@2.6.0-subduction.48':
-    resolution: {integrity: sha512-pmgwTtukitG5kY60cJ7x527IQgeG0NSnoSU35Is1xmswS+05QYpZ1vVdeyKNlGcIz2Kttdvn4vzm/45h0eicYQ==}
-    engines: {node: '>=22.13'}
+  '@automerge/subduction@0.29.0-automerge-repo-niceties.1':
+    resolution: {integrity: sha512-bo4TJulURCbb5bpzKCSyGMpSKAUD+w9hCiNAGR+0HkDBs5c0hTNSLHmfFBjRujV4hX+RqqyRAAsQbud4XgsW6w==}
 
   '@babel/runtime@7.29.7':
     resolution: {integrity: sha512-Nq8OhGWiZIZGV6hLHoyAKLLcJihP/xFeBMGJoUrxTX2psI8dCifzLhZISFb+VWS3wFMRDmCGw5R+dOySCqPLhw==}
     engines: {node: '>=6.9.0'}
 
-  '@cbor-extract/cbor-extract-darwin-arm64@2.2.2':
-    resolution: {integrity: sha512-ZKZ/F8US7JR92J4DMct6cLW/Y66o2K576+zjlEN/MevH70bFIsB10wkZEQPLzl2oNh2SMGy55xpJ9JoBRl5DOA==}
+  '@cbor-extract/cbor-extract-darwin-arm64@2.2.3':
+    resolution: {integrity: sha512-qpUy9Yoisi6a7QHOVa+AlnqfN7eVstSRhpLwiLnwi6i3SNLkM5D2Z7MXl4LC5nUGA77mZEt479cPH3u8GD163Q==}
     cpu: [arm64]
     os: [darwin]
 
-  '@cbor-extract/cbor-extract-darwin-x64@2.2.2':
-    resolution: {integrity: sha512-32b1mgc+P61Js+KW9VZv/c+xRw5EfmOcPx990JbCBSkYJFY0l25VinvyyWfl+3KjibQmAcYwmyzKF9J4DyKP/Q==}
+  '@cbor-extract/cbor-extract-darwin-x64@2.2.3':
+    resolution: {integrity: sha512-6bZbK7dyKn8BUNmG3UfzSnM4L/OzJ8xGAtBHYycprl+bgvtZmZoQC7CucWXuF/oHJP5skzqkqFr6BLSSGIkoWw==}
     cpu: [x64]
     os: [darwin]
 
-  '@cbor-extract/cbor-extract-linux-arm64@2.2.2':
-    resolution: {integrity: sha512-wfqgzqCAy/Vn8i6WVIh7qZd0DdBFaWBjPdB6ma+Wihcjv0gHqD/mw3ouVv7kbbUNrab6dKEx/w3xQZEdeXIlzg==}
+  '@cbor-extract/cbor-extract-linux-arm64@2.2.3':
+    resolution: {integrity: sha512-QAuFuQkOw0cm4MNc+QwxH9aiMxmrczESnVEu33B8m2Du9fBuH/1AvJfmO8YajpeWLoHqt2iUG3d1/gIWAKY8IQ==}
     cpu: [arm64]
     os: [linux]
 
-  '@cbor-extract/cbor-extract-linux-arm@2.2.2':
-    resolution: {integrity: sha512-tNg0za41TpQfkhWjptD+0gSD2fggMiDCSacuIeELyb2xZhr7PrhPe5h66Jc67B/5dmpIhI2QOUtv4SBsricyYQ==}
+  '@cbor-extract/cbor-extract-linux-arm@2.2.3':
+    resolution: {integrity: sha512-joCovTc7uEYCL9XxdAJJpGIH7Vvc31Fi7vh3HnlY5zgkLSU/64WxYl5iUi/puE21qT3bmxMfOZEZUbnqVKeJTQ==}
     cpu: [arm]
     os: [linux]
 
-  '@cbor-extract/cbor-extract-linux-x64@2.2.2':
-    resolution: {integrity: sha512-rpiLnVEsqtPJ+mXTdx1rfz4RtUGYIUg2rUAZgd1KjiC1SehYUSkJN7Yh+aVfSjvCGtVP0/bfkQkXpPXKbmSUaA==}
+  '@cbor-extract/cbor-extract-linux-x64@2.2.3':
+    resolution: {integrity: sha512-IQMPVLulOvFv9Had7J1idJyfQzsFamDVdjH37qW7suHI7mgO4w1Oo3MisL7AjnWARxo0/ZmEEQ3i81WA7y34Ug==}
     cpu: [x64]
     os: [linux]
 
-  '@cbor-extract/cbor-extract-win32-x64@2.2.2':
-    resolution: {integrity: sha512-dI+9P7cfWxkTQ+oE+7Aa6onEn92PHgfWXZivjNheCRmTBDBf2fx6RyTi0cmgpYLnD1KLZK9ZYrMxaPZ4oiXhGA==}
+  '@cbor-extract/cbor-extract-win32-x64@2.2.3':
+    resolution: {integrity: sha512-fGFfq6F3l0GCoKOZeyjjm3q+NHO7jo8ILtQ93U3rYJOgG2BGLS/QmBdoFLNEsoWPjyxAS8svWhTyo73MTDawog==}
     cpu: [x64]
     os: [win32]
 
@@ -648,37 +606,6 @@ packages:
 
   '@changesets/write@0.4.0':
     resolution: {integrity: sha512-CdTLvIOPiCNuH71pyDu3rA+Q0n65cmAbXnwWH84rKGiFumFzkmHNT8KHTMEchcxN+Kl8I54xGUhJ7l3E7X396Q==}
-
-  '@chee/automerge-repo-network-broadcastchannel@2.6.0-rabbit.2':
-    resolution: {integrity: sha512-FKQYwDE3MAsMhsBJETXkhMdsCv+KN4i08peUbhJ7N/H76rNFcrhCcm8J6VSOkOBxc/BuegqCLH3+Ktpm7b1HFQ==}
-    engines: {node: '>=22.13'}
-
-  '@chee/automerge-repo-network-messagechannel@2.6.0-rabbit.2':
-    resolution: {integrity: sha512-2VapI5GwJHjwMOA+F6NHO+b0v94ofBHe3sVDUIEDWbRVDur2i6fxw9NVkm4skNlb5BdEsFS0ts8uKGDNIZPsHw==}
-    engines: {node: '>=22.13'}
-
-  '@chee/automerge-repo-network-websocket@2.6.0-rabbit.2':
-    resolution: {integrity: sha512-X0dMEIbSHtlE7XpJipP2DuCr2pUNW3dwdjMm5XkQw1JQu5kiZhpyAwkObEgA+6TSUNIlmrld4bR2XeIJdoMZMQ==}
-    engines: {node: '>=22.13'}
-
-  '@chee/automerge-repo-react-hooks@2.6.0-rabbit.2':
-    resolution: {integrity: sha512-GGKfZBG+in8ahX/5PyHwy5VuPjTJM04ypX1b9alyxIuit+OuWFYHhp6yVKb/rvVYf4PfANpXpyqDO9d2ev355A==}
-    engines: {node: '>=22.13'}
-    peerDependencies:
-      react: ^18.0.0 || ^19.0.0
-      react-dom: ^18.0.0 || ^19.0.0
-
-  '@chee/automerge-repo-storage-indexeddb@2.6.0-rabbit.2':
-    resolution: {integrity: sha512-1tNflpdYlUR1RZj9AwD70Zs/GtnjGV9mHxz2pqYSjSlxxVfPG2697lwPvFrCB+NQYxeBZwYtBtocMt16WzkgYA==}
-    engines: {node: '>=22.13'}
-
-  '@chee/automerge-repo@2.6.0-rabbit.2':
-    resolution: {integrity: sha512-7zqfPe0bJumWUKk+O4ocaJfAhXcNqqQmF+Wa1J+dzTclb78xePM1aipJsMMjXCUhTmKAGH3i0kDFNb1gW2AG4A==}
-    engines: {node: '>=22.13'}
-
-  '@chee/automerge-vanillajs@2.6.0-rabbit.2':
-    resolution: {integrity: sha512-AQQLwrvX5aWsOxWwg61WpCO2GSD14a8saPY93+iuT/Ic5rP7hduDLFEKEGwDBXx+RTmVVx5U7CFRkEcuquwELw==}
-    engines: {node: '>=22.13'}
 
   '@codemirror/commands@6.10.4':
     resolution: {integrity: sha512-Ryk9y9T0FFVF0cUGhAknveAyUOl/A1qReTFi+qPKtOh2Z9F4AUBz3XOrYD4ZEgZirdugVzHvd/2/Wcwy5OliTg==}
@@ -1172,11 +1099,8 @@ packages:
   '@jridgewell/sourcemap-codec@1.5.5':
     resolution: {integrity: sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og==}
 
-  '@keyhive/keyhive@0.3.0-alpha.1':
-    resolution: {integrity: sha512-2MsnK989GTGR+j+2LwyiekeaXYAWcBUY5Em4b6nVOLRmLJn/rtdgaB9EfOi52gkxW0TqAi3njrHXX0eJBdoxXA==}
-
-  '@keyhive/keyhive@0.6.0':
-    resolution: {integrity: sha512-Y9Vikg1EWAxs7doLgKVNY0qxqANmiP0O5UT25G+UAqNY4FkClEjH3VVE2iuzAaof0cZ9lP0bIvw8iL49pqoeRw==}
+  '@keyhive/keyhive@0.11.0':
+    resolution: {integrity: sha512-PKM4VTJL5oc/KwalN+FFBTKmHCSfBh2xM4GHjGr/oKKVkX0XNt+ZCixuaCJBIEDCfiZW2k05XcxQ7vv/nEENiQ==}
 
   '@lezer/common@1.5.2':
     resolution: {integrity: sha512-sxQE460fPZyU3sdc8lafxiPwJHBzZRy/udNFynGQky1SePYBdhkBl1kOagA9uT3pxR8K09bOrmTUqA9wb/PjSQ==}
@@ -1200,10 +1124,6 @@ packages:
     resolution: {integrity: sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A==}
     engines: {node: ^14.21.3 || >=16}
 
-  '@noble/hashes@2.2.0':
-    resolution: {integrity: sha512-IYqDGiTXab6FniAgnSdZwgWbomxpy9FtYvLKs7wCUs2a8RkITG+DFGO1DM9cr+E3/RgADRpFjrKVaJ1z6sjtEg==}
-    engines: {node: '>= 20.19.0'}
-
   '@nodelib/fs.scandir@2.1.5':
     resolution: {integrity: sha512-vq24Bq3ym5HEQm2NKCr3yXDwjc7vTsEThRDnkp2DK9p1uqLR+DHurm/NOTo0KG7HYHU7eppKZj3MyqYuMBf62g==}
     engines: {node: '>= 8'}
@@ -1216,9 +1136,9 @@ packages:
     resolution: {integrity: sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg==}
     engines: {node: '>= 8'}
 
-  '@playwright/test@1.59.1':
-    resolution: {integrity: sha512-PG6q63nQg5c9rIi4/Z5lR5IVF7yU5MqmKaPOe0HSc0O2cX1fPi96sUQu5j7eo4gKCkB2AnNGoWt7y4/Xx3Kcqg==}
-    engines: {node: '>=18'}
+  '@playwright/test@1.64.1':
+    resolution: {integrity: sha512-IaYGml/nSOiZWROfPtuIL7neuu9qDOZ3TNvNljUIrhDMxiGTgPjzj/g9p9RxpS2tSepPDRY+UwAaEeiKtUvIAg==}
+    engines: {node: '>=20'}
     hasBin: true
 
   '@polka/url@1.0.0-next.29':
@@ -1490,12 +1410,12 @@ packages:
     resolution: {integrity: sha512-b6Ilus+c3RrdDk+JhLKUAQfzzgLEPy6wcXqS7f/xe1EETvsDP6GORG7SFuOs6cID5YkqchW/LXZbX5bc8j7ZcQ==}
     engines: {node: '>=8'}
 
-  cbor-extract@2.2.2:
-    resolution: {integrity: sha512-hlSxxI9XO2yQfe9g6msd3g4xCfDqK5T5P0fRMLuaLHhxn4ViPrm+a+MUfhrvH2W962RGxcBwEGzLQyjbDG1gng==}
+  cbor-extract@2.2.3:
+    resolution: {integrity: sha512-zTOCEYwiQDChj5DV/sUqccv3jhdZqbhymztwcrW2LncIG2fPPkb1ceK5rmr0bdtxzJCXoWzZ95shA+uaSH8cKw==}
     hasBin: true
 
-  cbor-x@1.6.4:
-    resolution: {integrity: sha512-UGKHjp6RHC6QuZ2yy5LCKm7MojM4716DwoSaqwQpaH4DvZvbBTGcoDNTiG9Y2lByXZYFEs9WRkS5tLl96IrF1Q==}
+  cbor-x@1.6.9:
+    resolution: {integrity: sha512-TCT9XHLb4iPGQ99fpQjcTRncbus6cXHvSD/RY+bPrDACBCJKiQLmAM6r7/BgQcI5i+8h4gwp4vjfb6S6T8bPGw==}
 
   chai@5.3.3:
     resolution: {integrity: sha512-4zNhdJD/iOjSH0A05ea+Ke6MU5mmpQcbQsSOkgdaUMJ9zTlDTD/GYlwohmIE2u0gaxHYiVHEn1Fw9mZ/ktJWgw==}
@@ -1595,9 +1515,6 @@ packages:
     resolution: {integrity: sha512-7MptL8U0cqcFdzIzwOTHoilX9x5BrNqye7Z/LuC7kCMRio1EMSyqRK3BEAUD7sXRq4iT4AzTVuZdhgQ2TCvYLg==}
     engines: {node: '>=8.6.0'}
 
-  fast-sha256@1.3.0:
-    resolution: {integrity: sha512-n11RGP/lrWEFI/bWdygLxhI+pVeo1ZYIVwvvPkW7azl/rOy+F3HYRZ2K5zeE9mmkhQppyv9sQFx0JM9UabnpPQ==}
-
   fastq@1.20.1:
     resolution: {integrity: sha512-GGToxJ/w1x32s/D2EKND7kTil4n8OVk/9mycTc4VDza13lOvpUZTGX3mFSCtV9ksdGBVzvsyAVLM6mHFThxXxw==}
 
@@ -1631,11 +1548,6 @@ packages:
   fs-extra@8.1.0:
     resolution: {integrity: sha512-yhlQgA6mnOJUKOsRUFsgJdQCvkKhcz8tlZG5HBQfReYZy46OwLcY+Zia0mtdHsOo9y/hP+CxMN0TU9QxoOtG4g==}
     engines: {node: '>=6 <7 || >=8'}
-
-  fsevents@2.3.2:
-    resolution: {integrity: sha512-xiqMQR4xAeHTuB9uWm+fFRcIOgKBMiOBP+eXiyT7jsgVCq1bkVygt00oASowB7EdtpOHaaPgKt812P9ab+DDKA==}
-    engines: {node: ^8.16.0 || ^10.6.0 || >=11.0.0}
-    os: [darwin]
 
   fsevents@2.3.3:
     resolution: {integrity: sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==}
@@ -1691,11 +1603,6 @@ packages:
 
   isexe@2.0.0:
     resolution: {integrity: sha512-RHxMLp9lnKHGHRng9QFhRCMbYAcVpn69smSGcq3f36xjgVVWThj4qqLbTLlq7Ssj8B+fIQ1EuCEGI2lKsyQeIw==}
-
-  isomorphic-ws@5.0.0:
-    resolution: {integrity: sha512-muId7Zzn9ywDsyXgTIafTry2sV3nySZeUDe6YedVd1Hvuuep5AsIlqK+XefWpYTyJG5e503F2xIuT2lcU6rCSw==}
-    peerDependencies:
-      ws: '*'
 
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
@@ -1819,14 +1726,14 @@ packages:
     resolution: {integrity: sha512-uB80kBFb/tfd68bVleG9T5GGsGPjJrLAUpR5PZIrhBnIaRTQRjqdJSsIKkOP6OAIFbj7GOrcudc5pNjZ+geV2g==}
     engines: {node: '>=6'}
 
-  playwright-core@1.59.1:
-    resolution: {integrity: sha512-HBV/RJg81z5BiiZ9yPzIiClYV/QMsDCKUyogwH9p3MCP6IYjUFu/MActgYAvK0oWyV9NlwM3GLBjADyWgydVyg==}
-    engines: {node: '>=18'}
+  playwright-core@1.64.1:
+    resolution: {integrity: sha512-BC4s8y6SEVA6Q1rSxZTto8hI1KUI3xXlHGZgvGqP4IqPdI/a6FX9H29IDNz7vKo9l21b6LfYosScPL6M3xxyDQ==}
+    engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.59.1:
-    resolution: {integrity: sha512-C8oWjPR3F81yljW9o5OxcWzfh6avkVwDD2VYdwIGqTkl+OGFISgypqzfu7dOe4QNLL2aqcWBmI3PMtLIK233lw==}
-    engines: {node: '>=18'}
+  playwright@1.64.1:
+    resolution: {integrity: sha512-HCrVhHr5QQuwYoswEUGTb7gGp522yflbv/ST8nF4sFWGuLjQCt17Q/EubpGGSNKYn1tsTCPZxqHhHCfVURu7UA==}
+    engines: {node: '>=20'}
     hasBin: true
 
   postcss@8.5.19:
@@ -1938,7 +1845,7 @@ packages:
   solid-automerge@2.0.1:
     resolution: {integrity: sha512-GhYw6/KGYH5q2a44UMnGOFdJ91YW8TGa4S5UFFRw/IC2Q6B0lfLGizUNitqYu39zt1citmILxqFrGhHThqNlOQ==}
     peerDependencies:
-      '@automerge/automerge-repo': ^2.6.0-subduction.34
+      '@automerge/automerge-repo': 3.0.0-rc.1
       solid-js: ^1.9.13
 
   solid-js@1.9.14:
@@ -2029,10 +1936,6 @@ packages:
   universalify@0.1.2:
     resolution: {integrity: sha512-rBJeI5CXAlmy1pV+617WB9J63U6XcazHHF2f2dbJix4XzpUF0RS3Zbj0FGIOCAva5P/d/GBOYaACQ1w+0azUkg==}
     engines: {node: '>= 4.0.0'}
-
-  uuid@14.0.1:
-    resolution: {integrity: sha512-6ZxzVpzDXDa3bJWaHilVayA+BH/1zmxCJoVgvmqJnid/gPoKHxUrS/aC/T6LGQtNHT+XHG9fXPJB4d+IrU30Ew==}
-    hasBin: true
 
   vite-node@3.2.4:
     resolution: {integrity: sha512-EbKSKh+bh1E1IFxeO0pg1n4dvoOTt0UDiXMd/qn++r98+jPO1xtJilvXldeuQ8giIB5IkpjCgMleHMNEsGH6pg==}
@@ -2141,134 +2044,76 @@ packages:
       utf-8-validate:
         optional: true
 
-  xstate@5.32.5:
-    resolution: {integrity: sha512-ULazi1oe6wGrXl0Frb6otSlkm5HLifbbVTkMk5kkSKqz4TkxJaVpnl6jOJwKeid3ORPxYyZQgNLUSYX9q65SIA==}
-
 snapshots:
 
-  '@automerge/automerge-repo-keyhive@0.6.0-alpha.1(ws@8.21.1)':
+  '@automerge/automerge-repo-keyhive@0.9.1-keyhive.0':
     dependencies:
-      '@automerge/automerge-repo': 2.6.0-subduction.48(patch_hash=3560381ba62410bed0716e7ef08af4200bcf8c0af4aa0794c1d5d05d23e97d5e)
-      '@automerge/automerge-repo-network-websocket': 2.6.0-subduction.48
-      '@automerge/automerge-subduction': 0.16.1
-      '@keyhive/keyhive': 0.3.0-alpha.1
-      '@noble/hashes': 2.2.0
-      cbor-x: 1.6.4
-      eventemitter3: 5.0.4
-      isomorphic-ws: 5.0.0(ws@8.21.1)
+      '@automerge/automerge-repo': 3.0.0-rc.1
+      '@automerge/automerge-repo-subduction': 3.0.0-rc.1
+      '@automerge/subduction': 0.29.0-automerge-repo-niceties.1
+      '@keyhive/keyhive': 0.11.0
     transitivePeerDependencies:
-      - bufferutil
       - supports-color
-      - utf-8-validate
-      - ws
 
-  '@automerge/automerge-repo-keyhive@0.8.0-alpha.1(ws@8.21.1)':
-    dependencies:
-      '@automerge/automerge-repo': '@chee/automerge-repo@2.6.0-rabbit.2'
-      '@automerge/automerge-repo-network-websocket': '@chee/automerge-repo-network-websocket@2.6.0-rabbit.2'
-      '@automerge/automerge-subduction': 0.21.0
-      '@keyhive/keyhive': 0.6.0
-      '@noble/hashes': 2.2.0
-      cbor-x: 1.6.4
-      eventemitter3: 5.0.4
-      isomorphic-ws: 5.0.0(ws@8.21.1)
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-      - ws
-
-  '@automerge/automerge-repo-network-broadcastchannel@2.6.0-subduction.48':
-    dependencies:
-      '@automerge/automerge-repo': 2.6.0-subduction.48(patch_hash=3560381ba62410bed0716e7ef08af4200bcf8c0af4aa0794c1d5d05d23e97d5e)
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
-  '@automerge/automerge-repo-network-messagechannel@2.6.0-subduction.48':
-    dependencies:
-      '@automerge/automerge-repo': 2.6.0-subduction.48(patch_hash=3560381ba62410bed0716e7ef08af4200bcf8c0af4aa0794c1d5d05d23e97d5e)
-      eventemitter3: 5.0.4
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
-  '@automerge/automerge-repo-network-websocket@2.6.0-subduction.48':
-    dependencies:
-      '@automerge/automerge-repo': 2.6.0-subduction.48(patch_hash=3560381ba62410bed0716e7ef08af4200bcf8c0af4aa0794c1d5d05d23e97d5e)
-      cbor-x: 1.6.4
-      debug: 4.4.3
-      eventemitter3: 5.0.4
-      ws: 8.21.1
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
-  '@automerge/automerge-repo-storage-indexeddb@2.6.0-subduction.48':
-    dependencies:
-      '@automerge/automerge-repo': 2.6.0-subduction.48(patch_hash=3560381ba62410bed0716e7ef08af4200bcf8c0af4aa0794c1d5d05d23e97d5e)
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
-  '@automerge/automerge-repo@2.6.0-subduction.48(patch_hash=3560381ba62410bed0716e7ef08af4200bcf8c0af4aa0794c1d5d05d23e97d5e)':
+  '@automerge/automerge-repo-react-hooks@3.0.0-rc.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@automerge/automerge': 3.5.0
-      '@automerge/automerge-subduction': 0.16.1
+      '@automerge/automerge-repo': 3.0.0-rc.1
+      react: 18.3.1
+      react-dom: 18.3.1(react@18.3.1)
+    transitivePeerDependencies:
+      - supports-color
+
+  '@automerge/automerge-repo-subduction-network-websocket@3.0.0-rc.1(@automerge/automerge-repo-subduction@3.0.0-rc.1)(@automerge/automerge-repo@3.0.0-rc.1)':
+    dependencies:
+      '@automerge/automerge-repo': 3.0.0-rc.1
+      '@automerge/automerge-repo-subduction': 3.0.0-rc.1
+      '@automerge/subduction': 0.29.0-automerge-repo-niceties.1
+
+  '@automerge/automerge-repo-subduction-storage-indexeddb@3.0.0-rc.1(@automerge/automerge-repo-subduction@3.0.0-rc.1)':
+    dependencies:
+      '@automerge/automerge-repo-subduction': 3.0.0-rc.1
+
+  '@automerge/automerge-repo-subduction@3.0.0-rc.1':
+    dependencies:
+      '@automerge/automerge-repo': 3.0.0-rc.1
+      '@automerge/subduction': 0.29.0-automerge-repo-niceties.1
+      cbor-x: 1.6.9
+    transitivePeerDependencies:
+      - supports-color
+
+  '@automerge/automerge-repo@3.0.0-rc.1':
+    dependencies:
+      '@automerge/automerge': 3.5.0
       bs58check: 4.0.0
-      cbor-x: 1.6.4
+      cbor-x: 1.6.9
       debug: 4.4.3
       eventemitter3: 5.0.4
-      fast-sha256: 1.3.0
-      isomorphic-ws: 5.0.0(ws@8.21.1)
-      uuid: 14.0.1
-      ws: 8.21.1
-      xstate: 5.32.5
     transitivePeerDependencies:
-      - bufferutil
       - supports-color
-      - utf-8-validate
-
-  '@automerge/automerge-subduction@0.16.1': {}
-
-  '@automerge/automerge-subduction@0.21.0': {}
 
   '@automerge/automerge@3.5.0': {}
 
-  '@automerge/vanillajs@2.6.0-subduction.48':
-    dependencies:
-      '@automerge/automerge-repo': 2.6.0-subduction.48(patch_hash=3560381ba62410bed0716e7ef08af4200bcf8c0af4aa0794c1d5d05d23e97d5e)
-      '@automerge/automerge-repo-network-broadcastchannel': 2.6.0-subduction.48
-      '@automerge/automerge-repo-network-messagechannel': 2.6.0-subduction.48
-      '@automerge/automerge-repo-network-websocket': 2.6.0-subduction.48
-      '@automerge/automerge-repo-storage-indexeddb': 2.6.0-subduction.48
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
+  '@automerge/subduction@0.29.0-automerge-repo-niceties.1': {}
 
   '@babel/runtime@7.29.7': {}
 
-  '@cbor-extract/cbor-extract-darwin-arm64@2.2.2':
+  '@cbor-extract/cbor-extract-darwin-arm64@2.2.3':
     optional: true
 
-  '@cbor-extract/cbor-extract-darwin-x64@2.2.2':
+  '@cbor-extract/cbor-extract-darwin-x64@2.2.3':
     optional: true
 
-  '@cbor-extract/cbor-extract-linux-arm64@2.2.2':
+  '@cbor-extract/cbor-extract-linux-arm64@2.2.3':
     optional: true
 
-  '@cbor-extract/cbor-extract-linux-arm@2.2.2':
+  '@cbor-extract/cbor-extract-linux-arm@2.2.3':
     optional: true
 
-  '@cbor-extract/cbor-extract-linux-x64@2.2.2':
+  '@cbor-extract/cbor-extract-linux-x64@2.2.3':
     optional: true
 
-  '@cbor-extract/cbor-extract-win32-x64@2.2.2':
+  '@cbor-extract/cbor-extract-win32-x64@2.2.3':
     optional: true
 
   '@changesets/apply-release-plan@7.1.1':
@@ -2413,85 +2258,6 @@ snapshots:
       fs-extra: 7.0.1
       human-id: 4.2.0
       prettier: 2.8.8
-
-  '@chee/automerge-repo-network-broadcastchannel@2.6.0-rabbit.2':
-    dependencies:
-      '@automerge/automerge-repo': '@chee/automerge-repo@2.6.0-rabbit.2'
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
-  '@chee/automerge-repo-network-messagechannel@2.6.0-rabbit.2':
-    dependencies:
-      '@automerge/automerge-repo': '@chee/automerge-repo@2.6.0-rabbit.2'
-      eventemitter3: 5.0.4
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
-  '@chee/automerge-repo-network-websocket@2.6.0-rabbit.2':
-    dependencies:
-      '@automerge/automerge-repo': '@chee/automerge-repo@2.6.0-rabbit.2'
-      cbor-x: 1.6.4
-      debug: 4.4.3
-      eventemitter3: 5.0.4
-      ws: 8.21.1
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
-  '@chee/automerge-repo-react-hooks@2.6.0-rabbit.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
-    dependencies:
-      '@automerge/automerge': 3.5.0
-      '@automerge/automerge-repo': '@chee/automerge-repo@2.6.0-rabbit.2'
-      eventemitter3: 5.0.4
-      react: 18.3.1
-      react-dom: 18.3.1(react@18.3.1)
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
-  '@chee/automerge-repo-storage-indexeddb@2.6.0-rabbit.2':
-    dependencies:
-      '@automerge/automerge-repo': '@chee/automerge-repo@2.6.0-rabbit.2'
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
-  '@chee/automerge-repo@2.6.0-rabbit.2':
-    dependencies:
-      '@automerge/automerge': 3.5.0
-      '@automerge/automerge-subduction': 0.21.0
-      bs58check: 4.0.0
-      cbor-x: 1.6.4
-      debug: 4.4.3
-      eventemitter3: 5.0.4
-      fast-sha256: 1.3.0
-      isomorphic-ws: 5.0.0(ws@8.21.1)
-      uuid: 14.0.1
-      ws: 8.21.1
-      xstate: 5.32.5
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
-
-  '@chee/automerge-vanillajs@2.6.0-rabbit.2':
-    dependencies:
-      '@automerge/automerge-repo': '@chee/automerge-repo@2.6.0-rabbit.2'
-      '@automerge/automerge-repo-network-broadcastchannel': '@chee/automerge-repo-network-broadcastchannel@2.6.0-rabbit.2'
-      '@automerge/automerge-repo-network-messagechannel': '@chee/automerge-repo-network-messagechannel@2.6.0-rabbit.2'
-      '@automerge/automerge-repo-network-websocket': '@chee/automerge-repo-network-websocket@2.6.0-rabbit.2'
-      '@automerge/automerge-repo-storage-indexeddb': '@chee/automerge-repo-storage-indexeddb@2.6.0-rabbit.2'
-    transitivePeerDependencies:
-      - bufferutil
-      - supports-color
-      - utf-8-validate
 
   '@codemirror/commands@6.10.4':
     dependencies:
@@ -2792,9 +2558,7 @@ snapshots:
 
   '@jridgewell/sourcemap-codec@1.5.5': {}
 
-  '@keyhive/keyhive@0.3.0-alpha.1': {}
-
-  '@keyhive/keyhive@0.6.0': {}
+  '@keyhive/keyhive@0.11.0': {}
 
   '@lezer/common@1.5.2': {}
 
@@ -2826,8 +2590,6 @@ snapshots:
 
   '@noble/hashes@1.8.0': {}
 
-  '@noble/hashes@2.2.0': {}
-
   '@nodelib/fs.scandir@2.1.5':
     dependencies:
       '@nodelib/fs.stat': 2.0.5
@@ -2840,9 +2602,9 @@ snapshots:
       '@nodelib/fs.scandir': 2.1.5
       fastq: 1.20.1
 
-  '@playwright/test@1.59.1':
+  '@playwright/test@1.64.1':
     dependencies:
-      playwright: 1.59.1
+      playwright: 1.64.1
 
   '@polka/url@1.0.0-next.29':
     optional: true
@@ -3065,21 +2827,21 @@ snapshots:
 
   cac@6.7.14: {}
 
-  cbor-extract@2.2.2:
+  cbor-extract@2.2.3:
     dependencies:
       node-gyp-build-optional-packages: 5.1.1
     optionalDependencies:
-      '@cbor-extract/cbor-extract-darwin-arm64': 2.2.2
-      '@cbor-extract/cbor-extract-darwin-x64': 2.2.2
-      '@cbor-extract/cbor-extract-linux-arm': 2.2.2
-      '@cbor-extract/cbor-extract-linux-arm64': 2.2.2
-      '@cbor-extract/cbor-extract-linux-x64': 2.2.2
-      '@cbor-extract/cbor-extract-win32-x64': 2.2.2
+      '@cbor-extract/cbor-extract-darwin-arm64': 2.2.3
+      '@cbor-extract/cbor-extract-darwin-x64': 2.2.3
+      '@cbor-extract/cbor-extract-linux-arm': 2.2.3
+      '@cbor-extract/cbor-extract-linux-arm64': 2.2.3
+      '@cbor-extract/cbor-extract-linux-x64': 2.2.3
+      '@cbor-extract/cbor-extract-win32-x64': 2.2.3
     optional: true
 
-  cbor-x@1.6.4:
+  cbor-x@1.6.9:
     optionalDependencies:
-      cbor-extract: 2.2.2
+      cbor-extract: 2.2.3
 
   chai@5.3.3:
     dependencies:
@@ -3209,8 +2971,6 @@ snapshots:
       merge2: 1.4.1
       micromatch: 4.0.8
 
-  fast-sha256@1.3.0: {}
-
   fastq@1.20.1:
     dependencies:
       reusify: 1.1.0
@@ -3245,9 +3005,6 @@ snapshots:
       graceful-fs: 4.2.11
       jsonfile: 4.0.0
       universalify: 0.1.2
-
-  fsevents@2.3.2:
-    optional: true
 
   fsevents@2.3.3:
     optional: true
@@ -3303,10 +3060,6 @@ snapshots:
   is-windows@1.0.2: {}
 
   isexe@2.0.0: {}
-
-  isomorphic-ws@5.0.0(ws@8.21.1):
-    dependencies:
-      ws: 8.21.1
 
   js-tokens@4.0.0: {}
 
@@ -3402,13 +3155,11 @@ snapshots:
 
   pify@4.0.1: {}
 
-  playwright-core@1.59.1: {}
+  playwright-core@1.64.1: {}
 
-  playwright@1.59.1:
+  playwright@1.64.1:
     dependencies:
-      playwright-core: 1.59.1
-    optionalDependencies:
-      fsevents: 2.3.2
+      playwright-core: 1.64.1
 
   postcss@8.5.19:
     dependencies:
@@ -3548,9 +3299,9 @@ snapshots:
 
   slash@3.0.0: {}
 
-  solid-automerge@2.0.1(@chee/automerge-repo@2.6.0-rabbit.2)(solid-js@1.9.14):
+  solid-automerge@2.0.1(@automerge/automerge-repo@3.0.0-rc.1)(solid-js@1.9.14):
     dependencies:
-      '@automerge/automerge-repo': '@chee/automerge-repo@2.6.0-rabbit.2'
+      '@automerge/automerge-repo': 3.0.0-rc.1
       '@solid-primitives/utils': 6.4.1(solid-js@1.9.14)
       cabbages: 0.2.10
       solid-js: 1.9.14
@@ -3624,8 +3375,6 @@ snapshots:
   undici-types@7.18.2: {}
 
   universalify@0.1.2: {}
-
-  uuid@14.0.1: {}
 
   vite-node@3.2.4(@types/node@24.13.3):
     dependencies:
@@ -3722,5 +3471,3 @@ snapshots:
       stackback: 0.0.2
 
   ws@8.21.1: {}
-
-  xstate@5.32.5: {}

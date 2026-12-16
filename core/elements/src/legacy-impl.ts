@@ -21,7 +21,7 @@ import {
   type PackageTracker,
 } from "@inkandswitch/patchwork-filesystem";
 import debug from "debug";
-import type { AutomergeRepoKeyhiveBase as AutomergeRepoKeyhive } from "@automerge/automerge-repo-keyhive";
+import type { PatchworkHive } from "@inkandswitch/patchwork-filesystem";
 import {
   findingCard,
   invalidUrlCard,
@@ -158,13 +158,15 @@ function knownTypes(): { id: string; name?: string }[] {
     .sort((a, b) => a.id.localeCompare(b.id));
 }
 
-// The repo says so when it can't parse a url: "Invalid AutomergeUrl: …" from
-// interpretAsDocumentId, "Invalid document URL: …" from parseAutomergeUrl.
+// The repo says so when it can't parse a url. automerge-repo 3 says "Invalid
+// Automerge URL: …" from find and query and "Invalid DocumentUrl: …" from
+// parsing one; before it, "Invalid AutomergeUrl: …" and "Invalid document
+// URL: …".
 // We go by what the repo says rather than checking the url ourselves, so a
 // form the host's repo accepts is never turned away here.
 function isInvalidUrlError(error: unknown): boolean {
   const message = (error as Error)?.message ?? String(error);
-  return /invalid (automergeurl|document url|documentid|document id)/i.test(
+  return /invalid (automerge ?url|document ?url|document ?id)/i.test(
     message
   );
 }
@@ -321,12 +323,12 @@ export type LegacyImplParams = {
    * `repo`.
    */
   baseRepo?: Repo;
-  hive?: AutomergeRepoKeyhive;
+  hive?: PatchworkHive;
 };
 
 type HostElement = HTMLElement & {
   repo?: Repo;
-  hive?: AutomergeRepoKeyhive;
+  hive?: PatchworkHive;
 };
 
 const ERROR_STYLE_ID = "patchwork-view-error-style";
@@ -452,7 +454,7 @@ export class LegacyImpl {
   #content: HostElement;
   #repo: Repo;
   #baseRepo: Repo;
-  #hive: AutomergeRepoKeyhive | undefined;
+  #hive: PatchworkHive | undefined;
   // Set on disconnect. The host makes a fresh impl for each connection, so a
   // disposed impl never mounts again, whatever async work is still in flight.
   #disposed = false;
@@ -604,11 +606,11 @@ export class LegacyImpl {
     );
     if (epoch !== this.#initEpoch) return;
     if (!hasAccess) {
+      const contactCard = await contactCardText(this.#hive);
+      if (epoch !== this.#initEpoch) return;
       this.#state = State.unable;
       this.#unableNoAccess = true;
-      this.#showCard("not-shared", () =>
-        notSharedCard({ contactCard: contactCardText(this.#hive) })
-      );
+      this.#showCard("not-shared", () => notSharedCard({ contactCard }));
       return;
     }
 
@@ -620,7 +622,8 @@ export class LegacyImpl {
         // defaultTool scans every tool: calling it on every registration is
         // O(N²) across a load burst.
         if (this.#handle && this.#couldChangeFallback(view)) {
-          this.#fallback = defaultTool(this.#handle.doc());
+          const doc = this.#handle.doc();
+          this.#fallback = doc ? defaultTool(doc) : undefined;
         }
       }
       // Another package's tool with the same id isn't the one this view
@@ -808,7 +811,7 @@ export class LegacyImpl {
     const supported = added.supportedDatatypes;
     if (!supported) return false;
     if (supported === "*" || supported.includes("*")) return true;
-    const type = this.#handle ? getType(this.#handle.doc()) : undefined;
+    const type = this.#handle ? getType(this.#handle.doc() ?? {}) : undefined;
     return type != null && supports(added, type);
   }
 
@@ -881,9 +884,10 @@ export class LegacyImpl {
       return;
     }
 
+    // a sub-handle's path may not exist yet; the root's doc always does
     const doc = this.#handle.doc();
-    const type = getType(doc);
-    const fallbackTool = defaultTool(doc);
+    const type = getType(doc ?? {});
+    const fallbackTool = doc ? defaultTool(doc) : undefined;
     this.#fallback = fallbackTool;
     const chosen = this.#chosenToolId();
     const fallingBack = !chosen;
@@ -937,7 +941,7 @@ export class LegacyImpl {
     this.#state = State.unable;
     const epoch = this.#initEpoch;
     const toolId = this.#toolId;
-    const type = this.#handle ? getType(this.#handle.doc()) : undefined;
+    const type = this.#handle ? getType(this.#handle.doc() ?? {}) : undefined;
     const load = this.#loadCode(
       url,
       toolId ?? "this doc's tool",
@@ -994,7 +998,7 @@ export class LegacyImpl {
     try {
       const pinned = await this.#packages.findLatest(url);
       if (pinned === current.pinned || epoch !== this.#initEpoch) return;
-      const type = this.#handle ? getType(this.#handle.doc()) : undefined;
+      const type = this.#handle ? getType(this.#handle.doc() ?? {}) : undefined;
       await loadPackageTool(pinned, this.#toolId, type);
     } catch (error) {
       console.warn(`couldn't load the new version of ${url}`, error);
@@ -1092,7 +1096,7 @@ export class LegacyImpl {
     });
   }
 
-  #showMissingType(doc: HasPatchworkMetadata): void {
+  #showMissingType(doc: HasPatchworkMetadata | undefined): void {
     const handle = this.#handle!;
     const hasMetadata = !!doc && "@patchwork" in doc;
     const anything = anythingTool();
@@ -1280,7 +1284,7 @@ export class LegacyImpl {
   #suggestedImport():
     { url: string; loading: boolean; failed?: string } | undefined {
     if (!this.#docUrl || !this.#handle) return undefined;
-    const url = presentableImportUrl(getSuggestedImportUrl(this.#handle.doc()));
+    const url = presentableImportUrl(getSuggestedImportUrl(this.#handle.doc() ?? {}));
     if (!url) return undefined;
     return {
       url,
@@ -1350,7 +1354,7 @@ export class LegacyImpl {
   // The id of a tool in `plugins` this view would open the doc with.
   #toolIn(plugins: unknown[]): string | undefined {
     const chosen = this.#chosenToolId();
-    const type = this.#handle ? getType(this.#handle.doc()) : undefined;
+    const type = this.#handle ? getType(this.#handle.doc() ?? {}) : undefined;
     return (plugins as (PackagePlugin | null)[]).find((p) => {
       if (p?.type !== "patchwork:tool") return false;
       if (chosen) return p.id?.toLowerCase() === chosen;
@@ -1371,7 +1375,7 @@ export class LegacyImpl {
   #noToolReason(): string {
     const chosen = this.#chosenToolId();
     if (chosen) return `it doesn't have the ${chosen} tool`;
-    const type = this.#handle ? getType(this.#handle.doc()) : undefined;
+    const type = this.#handle ? getType(this.#handle.doc() ?? {}) : undefined;
     return `it doesn't have a tool for ${type ?? "this"}`;
   }
 

@@ -252,7 +252,7 @@ describe("readPackageJson", () => {
   it("automerge version is the url's heads", async () => {
     stubFetch();
     vi.stubGlobal("location", new URL("http://localhost/"));
-    const handle = await new Repo({ network: [] }).create2({ a: 1 });
+    const handle = await new Repo().create({ a: 1 });
     const url = stringifyAutomergeUrl({
       documentId: parseAutomergeUrl(handle.url).documentId,
       heads: handle.heads()!,

@@ -12,13 +12,13 @@ function folder(repo: Repo, docs: Link[] = []) {
 describe("loadFolderTree", () => {
   it("finds every folder under the root, and none of the files", async () => {
     const repo = new Repo();
-    const deep = folder(repo);
-    const file = repo.create({ "@patchwork": { type: "markdown" } });
-    const inner = folder(repo, [
+    const deep = await folder(repo);
+    const file = await repo.create({ "@patchwork": { type: "markdown" } });
+    const inner = await folder(repo, [
       { name: "deep", type: "folder", url: deep.url },
       { name: "notes", type: "markdown", url: file.url },
     ]);
-    const root = folder(repo, [
+    const root = await folder(repo, [
       { name: "inner", type: "folder", url: inner.url },
     ]);
     const find = vi.spyOn(repo, "find");
@@ -30,8 +30,8 @@ describe("loadFolderTree", () => {
 
   it("says how many it's found as it goes, and when it's done", async () => {
     const repo = new Repo();
-    const inner = folder(repo);
-    const root = folder(repo, [
+    const inner = await folder(repo);
+    const root = await folder(repo, [
       { name: "inner", type: "folder", url: inner.url },
     ]);
     const onProgress = vi.fn();
@@ -45,8 +45,8 @@ describe("loadFolderTree", () => {
 
   it("goes round a cycle once", async () => {
     const repo = new Repo();
-    const root = folder(repo);
-    const child = folder(repo, [{ name: "up", type: "folder", url: root.url }]);
+    const root = await folder(repo);
+    const child = await folder(repo, [{ name: "up", type: "folder", url: root.url }]);
     root.change((d: any) => {
       d.docs.push({ name: "child", type: "folder", url: child.url });
     });
@@ -55,8 +55,8 @@ describe("loadFolderTree", () => {
 
   it("skips a folder it can't find, and goes on with the rest", async () => {
     const repo = new Repo();
-    const ok = folder(repo);
-    const root = folder(repo, [
+    const ok = await folder(repo);
+    const root = await folder(repo, [
       {
         name: "gone",
         type: "folder",

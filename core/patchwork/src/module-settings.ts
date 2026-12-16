@@ -1,4 +1,4 @@
-import type { DocHandle } from "@automerge/vanillajs/slim";
+import type { DocHandle } from "@automerge/automerge-repo/slim";
 import type {
   AccountDoc,
   ModuleWatcher,

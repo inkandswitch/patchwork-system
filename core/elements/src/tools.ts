@@ -1,5 +1,5 @@
 import type { DocHandle, Repo } from "@automerge/automerge-repo/slim";
-import type { AutomergeRepoKeyhiveBase as AutomergeRepoKeyhive } from "@automerge/automerge-repo-keyhive";
+import type { PatchworkHive } from "@inkandswitch/patchwork-filesystem";
 import {
   getType,
   packages,
@@ -10,7 +10,7 @@ import {
 
 export type ToolElement = HTMLElement & {
   repo: Repo;
-  hive?: AutomergeRepoKeyhive;
+  hive?: PatchworkHive;
 };
 
 export type ToolRender<T = unknown> = (

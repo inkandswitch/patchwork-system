@@ -7,7 +7,7 @@ import {
   type DocHandle,
   type DocumentId,
   type Repo,
-} from "@automerge/vanillajs/slim";
+} from "@automerge/automerge-repo/slim";
 import {
   createDocOfDatatype2,
   packages,
@@ -119,8 +119,7 @@ export async function createDocOfType<D>(
   repo: Repo,
   type: string,
   loaded: Promise<unknown>,
-  change?: (doc: D) => void,
-  hive?: { addSyncServerRelayToDoc(url: AutomergeUrl): Promise<unknown> }
+  change?: (doc: D) => void
 ) {
   const view =
     packages.plugin(DATATYPE, type) ??
@@ -138,7 +137,7 @@ export async function createDocOfType<D>(
   if (!module) {
     throw new Error(`patchwork.create: the "${type}" datatype has no code`);
   }
-  return createDocOfDatatype2({ ...view, module }, repo, change, hive);
+  return createDocOfDatatype2({ ...view, module }, repo, change);
 }
 
 export function createRouter({
@@ -170,7 +169,7 @@ export function createRouter({
     const frame = params.get("frame");
 
     homeFrameToolId ??=
-      accountDocHandle.doc().frameToolId ??
+      accountDocHandle.doc()?.frameToolId ??
       frameToolId ??
       registeredFrameToolId();
     const toolId = frame ?? homeFrameToolId;

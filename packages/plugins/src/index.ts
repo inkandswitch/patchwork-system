@@ -16,6 +16,8 @@ export {
   resolveAccountHandle,
   type AccountCreator,
   type AccountDoc,
+  type KeyhivePower,
+  type PatchworkHive,
 } from "@inkandswitch/patchwork-filesystem";
 /** @deprecated Import these from `@inkandswitch/patchwork-elements`. */
 export {

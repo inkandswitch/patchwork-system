@@ -1,5 +1,8 @@
-import type { AutomergeUrl, DocHandle, Repo } from "@automerge/vanillajs/slim";
-import type { AutomergeRepoKeyhiveBase as AutomergeRepoKeyhive } from "@automerge/automerge-repo-keyhive";
+import type {
+  AutomergeUrl,
+  DocHandle,
+  Repo,
+} from "@automerge/automerge-repo/slim";
 import type {
   ModuleWatcher,
   HasPatchworkMetadata,
@@ -7,8 +10,8 @@ import type {
 import type {
   AccountCreator,
   AccountDoc,
+  PatchworkHive,
 } from "@inkandswitch/patchwork-filesystem";
-import type { PublicReaderStatus } from "@inkandswitch/patchwork-bootloader";
 
 export type SignerIdentity = { peerId: string; verifyingKey: string };
 
@@ -22,7 +25,6 @@ export interface SyncStateDocMessage {
 }
 
 export interface ServiceWorkerApi {
-  connectClassicSync: (server?: string) => Promise<void>;
   /**
    * Watch one document's heads at the sync server. Calls `listener` with
    * what the server holds now, then on every update. Returns unsubscribe.
@@ -96,8 +98,8 @@ export interface PatchworkOptions {
    */
   repo?: Repo;
 
-  /** The keyhive instance accompanying a provided {@link PatchworkOptions.repo}. */
-  hive?: AutomergeRepoKeyhive;
+  /** The keyhive that goes with `repo`, when the site brings its own. */
+  hive?: PatchworkHive;
 
   /**
    * How document navigation maps onto the URL. `"hash"` (the default) drives
@@ -144,12 +146,6 @@ export type BootStage =
 export interface BootProgress {
   stage: BootStage;
   /**
-   * The public reader, which fetches documents made public to Patchwork
-   * (system packages are). On a first visit it catches up on every keyhive
-   * event the sync server holds before it can decrypt any of them.
-   */
-  publicReader?: PublicReaderStatus;
-  /**
    * How many of the account's folders have been found so far, while boot
    * finds them all once every package has loaded. `done` once there are no
    * more.
@@ -172,7 +168,8 @@ export interface BootProgress {
  */
 export interface Patchwork {
   readonly repo: Repo;
-  readonly hive?: AutomergeRepoKeyhive;
+  /** This device's keyhive, on a keyhive site. */
+  readonly hive?: PatchworkHive;
   readonly account: DocHandle<AccountDoc>;
   readonly signer?: SignerIdentity;
 

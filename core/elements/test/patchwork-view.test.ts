@@ -260,7 +260,7 @@ function registerTool(
 }
 
 describe("patchwork-view (legacy mode)", () => {
-  const repo = new Repo({});
+  const repo = new Repo();
 
   beforeEach(() => {
     registerPatchworkViewElement({ name: "patchwork-view-legacy", repo });
@@ -280,8 +280,8 @@ describe("patchwork-view (legacy mode)", () => {
     vi.unstubAllGlobals();
   });
 
-  function mount(doc: unknown) {
-    const handle = repo.create(doc);
+  async function mount(doc: unknown) {
+    const handle = await repo.create(doc);
     const provider = document.createElement("repo-provider");
     const view = document.createElement("patchwork-view-legacy");
     view.setAttribute("doc-url", handle.url);
@@ -322,7 +322,7 @@ describe("patchwork-view (legacy mode)", () => {
       },
     ]);
 
-    mount({ "@patchwork": { type: "db-type" } });
+    await mount({ "@patchwork": { type: "db-type" } });
     await vi.waitFor(() => expect(mounts).toBe(1));
   });
 
@@ -350,7 +350,7 @@ describe("patchwork-view (legacy mode)", () => {
       );
 
     addVersion("v1");
-    const view = mount({ "@patchwork": { type: "versioned-type" } });
+    const view = await mount({ "@patchwork": { type: "versioned-type" } });
     await vi.waitFor(() => expect(mounts).toEqual(["v1"]));
     const content = view.querySelector(".patchwork-view-content");
 
@@ -372,7 +372,7 @@ describe("patchwork-view (legacy mode)", () => {
       },
     });
     addPackage("test://listed", [sameId("listed")]);
-    const view = mount({ "@patchwork": { type: "same-id-type" } });
+    const view = await mount({ "@patchwork": { type: "same-id-type" } });
     await vi.waitFor(() => expect(mounts).toEqual(["listed"]));
     const content = view.querySelector(".patchwork-view-content");
 
@@ -403,7 +403,7 @@ describe("patchwork-view (legacy mode)", () => {
       { addedBy: { by: "js", url: "test://js-only", stack: "" } }
     );
 
-    const view = mount({ "@patchwork": { type: "js-type" } });
+    const view = await mount({ "@patchwork": { type: "js-type" } });
     await settle();
     expect(mounts).toBe(0);
     expect(card(view, "no-tool")).toBeTruthy();
@@ -431,8 +431,8 @@ describe("patchwork-view (legacy mode)", () => {
     }
 
     // as the default tool, and by id
-    mount({ "@patchwork": { type: "dup-type" } });
-    mount({ "@patchwork": { type: "dup-type" } }).setAttribute("tool-id", "dup");
+    await mount({ "@patchwork": { type: "dup-type" } });
+    (await mount({ "@patchwork": { type: "dup-type" } })).setAttribute("tool-id", "dup");
     await vi.waitFor(() => expect(mounted).toHaveLength(2));
     expect(mounted).toEqual(["test://last-dup", "test://last-dup"]);
   });
@@ -440,7 +440,7 @@ describe("patchwork-view (legacy mode)", () => {
   it("offers a suggested package instead of the wildcard stopgap", async () => {
     const raw = registerWildcardTool();
 
-    const view = mount({
+    const view = await mount({
       "@patchwork": {
         type: "test-datatype",
         suggestedImportUrl: "http://example.invalid/pkg.js",
@@ -458,7 +458,7 @@ describe("patchwork-view (legacy mode)", () => {
     const noTool = vi.fn();
     document.addEventListener("patchwork:no-tool", noTool);
 
-    const view = mount({ "@patchwork": { type: "test-datatype" } });
+    const view = await mount({ "@patchwork": { type: "test-datatype" } });
     await settle();
     document.removeEventListener("patchwork:no-tool", noTool);
 
@@ -473,7 +473,7 @@ describe("patchwork-view (legacy mode)", () => {
   });
 
   it("leaves a card up when a render would draw it again", async () => {
-    const view = mount({ "@patchwork": { type: "redraw-type" } });
+    const view = await mount({ "@patchwork": { type: "redraw-type" } });
     await settle();
     const first = card(view, "no-tool");
     expect(first).toBeTruthy();
@@ -486,7 +486,7 @@ describe("patchwork-view (legacy mode)", () => {
 
   it("offers a look and a type for a doc with no @patchwork metadata", async () => {
     const raw = registerWildcardTool();
-    const view = mount({ hello: "world" });
+    const view = await mount({ hello: "world" });
     await settle();
 
     const missing = card(view, "missing-type");
@@ -498,7 +498,7 @@ describe("patchwork-view (legacy mode)", () => {
 
   it("opens a doc with the tool for the type it's given", async () => {
     const tool = registerTool(["given-type"]);
-    const view = mount({ hello: "world" });
+    const view = await mount({ hello: "world" });
     await settle();
 
     const form = view.querySelector<HTMLFormElement>("form.pw-card__set-type")!;
@@ -523,7 +523,7 @@ describe("patchwork-view (legacy mode)", () => {
   });
 
   it("keeps the rest of @patchwork when it gives a doc a type", async () => {
-    const view = mount({ "@patchwork": { copyOf: "automerge:x" } });
+    const view = await mount({ "@patchwork": { copyOf: "automerge:x" } });
     await settle();
     expect(card(view, "missing-type")?.textContent).toContain(
       "metadata doesn't declare a type"
@@ -582,7 +582,7 @@ describe("patchwork-view (legacy mode)", () => {
     ]);
     vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const view = mount({ "@patchwork": { type: "failing-type" } });
+    const view = await mount({ "@patchwork": { type: "failing-type" } });
     await vi.waitFor(() => expect(card(view, "tool-failed")).toBeTruthy());
     expect(card(view, "tool-failed")?.textContent).toContain(
       "the file didn't arrive"
@@ -612,7 +612,7 @@ describe("patchwork-view (legacy mode)", () => {
       .spyOn(window.location, "reload")
       .mockImplementation(() => {});
 
-    const view = mount({ "@patchwork": { type: "failing-again-type" } });
+    const view = await mount({ "@patchwork": { type: "failing-again-type" } });
     await vi.waitFor(() => expect(card(view, "tool-failed")).toBeTruthy());
     // the first failure only puts the card up
     expect(reload).not.toHaveBeenCalled();
@@ -638,7 +638,7 @@ describe("patchwork-view (legacy mode)", () => {
     const elsewhere = registerTool(["unrelated-type"]);
     vi.spyOn(console, "error").mockImplementation(() => {});
 
-    const view = mount({ "@patchwork": { type: "open-with-type" } });
+    const view = await mount({ "@patchwork": { type: "open-with-type" } });
     // pinned, so the pick has to win over tool-id
     view.setAttribute("tool-id", id);
     await vi.waitFor(() => expect(card(view, "tool-failed")).toBeTruthy());
@@ -670,7 +670,7 @@ describe("patchwork-view (legacy mode)", () => {
     const sidebar = registerTool(["account"]);
     const missing = `missing-frame-${++seq}`;
 
-    const view = mount({ "@patchwork": { type: "account" }, frameToolId: missing });
+    const view = await mount({ "@patchwork": { type: "account" }, frameToolId: missing });
     view.setAttribute("tool-id", missing);
     await vi.waitFor(() => expect(card(view, "no-tool")).toBeTruthy());
 
@@ -689,7 +689,7 @@ describe("patchwork-view (legacy mode)", () => {
   it("doesn't mount a tool-id change on a view removed in the same task", async () => {
     const first = registerTool(["lifecycle-type"]);
     const second = registerTool(["unrelated-type"]);
-    const view = mount({ "@patchwork": { type: "lifecycle-type" } });
+    const view = await mount({ "@patchwork": { type: "lifecycle-type" } });
     await settle();
     expect(first.mounts).toBe(1);
 
@@ -704,7 +704,7 @@ describe("patchwork-view (legacy mode)", () => {
   it("mounts exactly one tool after a tool-id change and a keyed reorder", async () => {
     const first = registerTool(["reorder-type"]);
     const second = registerTool(["unrelated-type"]);
-    const view = mount({ "@patchwork": { type: "reorder-type" } });
+    const view = await mount({ "@patchwork": { type: "reorder-type" } });
     await settle();
     expect(first.mounts).toBe(1);
 
@@ -762,8 +762,8 @@ describe("patchwork-view (legacy mode)", () => {
       vi.mocked(importPackageWithJson).mockReset();
     });
 
-    function mountWith(doc: unknown, attrs: Record<string, string>) {
-      const handle = repo.create(doc);
+    async function mountWith(doc: unknown, attrs: Record<string, string>) {
+      const handle = await repo.create(doc);
       const provider = document.createElement("repo-provider");
       const view = document.createElement("patchwork-view-legacy");
       view.setAttribute("doc-url", handle.url);
@@ -780,7 +780,7 @@ describe("patchwork-view (legacy mode)", () => {
       servePackage({ [registered.id]: ["pkg-type"], other: ["pkg-type"] });
       const mounted = vi.fn();
       document.addEventListener("patchwork:mounted", mounted);
-      const view = mountWith(
+      const view = await mountWith(
         { "@patchwork": { type: "pkg-type" } },
         {
           "tool-id": registered.id,
@@ -804,7 +804,7 @@ describe("patchwork-view (legacy mode)", () => {
 
     it("picks the package's tool for the doc's type without a tool-id", async () => {
       servePackage({ anything: "*", made: ["made-type"], else: ["else-type"] });
-      mountWith(
+      await mountWith(
         { "@patchwork": { type: "made-type" } },
         { "package-url": "http://example.invalid/by-type-pkg/" }
       );
@@ -814,7 +814,7 @@ describe("patchwork-view (legacy mode)", () => {
 
     it("matches a mixed-case package tool ID and datatype", async () => {
       servePackage({ "Mixed-Tool": ["Mixed-Type"] });
-      mountWith(
+      await mountWith(
         { "@patchwork": { type: "MIXED-TYPE" } },
         { "tool-id": "MIXED-TOOL", "package-url": "http://example.invalid/mixed/" }
       );
@@ -824,7 +824,7 @@ describe("patchwork-view (legacy mode)", () => {
 
     it("names the type when the package has no tool for it", async () => {
       servePackage({ other: ["other-type"] });
-      const view = mountWith(
+      const view = await mountWith(
         { "@patchwork": { type: "lonely-type" } },
         { "package-url": "http://example.invalid/no-type-pkg/" }
       );
@@ -837,7 +837,7 @@ describe("patchwork-view (legacy mode)", () => {
 
     it("says so when the package has no such tool", async () => {
       servePackage({ other: ["pkg-type"] });
-      const view = mountWith(
+      const view = await mountWith(
         { "@patchwork": { type: "pkg-type" } },
         {
           "tool-id": "missing",
@@ -856,7 +856,7 @@ describe("patchwork-view (legacy mode)", () => {
 
     it("blames the package when it doesn't import", async () => {
       vi.mocked(importPackageWithJson).mockRejectedValue(new Error("not json"));
-      const view = mountWith(
+      const view = await mountWith(
         { "@patchwork": { type: "pkg-type" } },
         {
           "tool-id": "broken",
@@ -876,7 +876,7 @@ describe("patchwork-view (legacy mode)", () => {
         const other = registerTool(["pkg-type"]);
         if (failure === "missing") servePackage({ other: ["other-type"] });
         else vi.mocked(importPackageWithJson).mockRejectedValue(new Error("not json"));
-        const view = mountWith(
+        const view = await mountWith(
           { "@patchwork": { type: "pkg-type" } },
           {
             "tool-id": "asked-for",
@@ -895,7 +895,7 @@ describe("patchwork-view (legacy mode)", () => {
     it("package-url adds the package when there's no entry", async () => {
       servePackage({ added: ["pkg-type"] }, { name: "served" });
       const url = "http://example.invalid/added-pkg/";
-      mountWith(
+      await mountWith(
         { "@patchwork": { type: "pkg-type" } },
         { "tool-id": "added", "package-url": url }
       );
@@ -923,7 +923,7 @@ describe("patchwork-view (legacy mode)", () => {
         plugins: [],
         addedBy: { by: "package-list", entry: url },
       });
-      mountWith(
+      await mountWith(
         { "@patchwork": { type: "pkg-type" } },
         { "tool-id": "listed", "package-url": url }
       );
@@ -939,8 +939,8 @@ describe("patchwork-view (legacy mode)", () => {
 
     it("follows an automerge package without heads to its new heads", async () => {
       servePackage({ followed: ["pkg-type"] });
-      const pkg = repo.create<{ version: number }>({ version: 1 });
-      mountWith(
+      const pkg = await repo.create<{ version: number }>({ version: 1 });
+      await mountWith(
         { "@patchwork": { type: "pkg-type" } },
         { "tool-id": "followed", "package-url": pkg.url }
       );
@@ -961,9 +961,9 @@ describe("patchwork-view (legacy mode)", () => {
 
     it("stays on the version an automerge package's heads name", async () => {
       servePackage({ pinned: ["pkg-type"] });
-      const pkg = repo.create<{ version: number }>({ version: 1 });
+      const pkg = await repo.create<{ version: number }>({ version: 1 });
       const pinned = pkg.view(pkg.heads()).url;
-      mountWith(
+      await mountWith(
         { "@patchwork": { type: "pkg-type" } },
         { "tool-id": "pinned", "package-url": pinned }
       );
@@ -990,7 +990,7 @@ describe("patchwork-view (legacy mode)", () => {
         version: "v1",
       },
     });
-    const view = mount({
+    const view = await mount({
       "@patchwork": { type: "no-tool-type", suggestedImportUrl: url },
     });
     await settle();
@@ -1028,7 +1028,7 @@ describe("patchwork-view (legacy mode)", () => {
         version: "v1",
       },
     });
-    const view = mount({
+    const view = await mount({
       "@patchwork": { type: "suggested-type", suggestedImportUrl: url },
     });
     await settle();
@@ -1043,7 +1043,7 @@ describe("patchwork-view (legacy mode)", () => {
   it("offers the package again after its import fails", async () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     vi.mocked(importPackageWithJson).mockRejectedValueOnce(new Error("offline"));
-    const view = mount({
+    const view = await mount({
       "@patchwork": {
         type: "no-tool-type",
         suggestedImportUrl: "http://example.invalid/pkg.js",
@@ -1080,7 +1080,7 @@ describe("patchwork-view (legacy mode)", () => {
 
   it("shows the trust prompt a url the doc can't dress up", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-    const view = mount({
+    const view = await mount({
       "@patchwork": {
         type: "no-tool-type",
         suggestedImportUrl:

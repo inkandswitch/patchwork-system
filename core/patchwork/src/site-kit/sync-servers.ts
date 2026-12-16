@@ -1,5 +1,4 @@
 import type { PatchworkSiteOptions } from "./options.js";
-import type { ArkVersion } from "@inkandswitch/patchwork-bootloader/keyhive-sync-server";
 
 // The same defaults as the bootloader's DEFAULT_CLASSIC_SYNC_SERVER
 // (sync-config.ts) and the subduction url in automerge-protocol-handler.ts,
@@ -9,27 +8,14 @@ export const DEFAULT_SYNC_SERVERS = {
   subduction: "wss://subduction.sync.inkandswitch.com",
 };
 
-/** Sync servers still running ARK 0.6, by host. */
-const ARK_06_HOSTS = ["subduction.sync.inkandswitch.com"];
-
 export function resolvePrimarySyncServer(options: PatchworkSiteOptions): {
   url: string;
-  keyhive?: boolean;
-  useIdFactory?: boolean;
-  ark?: ArkVersion;
+  keyhive?: true;
 } {
   const url =
     (options.syncServers || undefined)?.subduction ??
     DEFAULT_SYNC_SERVERS.subduction;
-  if (!options.keyhive) return { url };
-  const keyhive = options.keyhive === true ? {} : options.keyhive;
-  return {
-    url,
-    keyhive: true,
-    useIdFactory: keyhive.useIdFactory ?? true,
-    ark:
-      keyhive.ark ?? (ARK_06_HOSTS.includes(new URL(url).host) ? "0.6" : "0.8"),
-  };
+  return options.keyhive ? { url, keyhive: true } : { url };
 }
 
 function wsToHttpOrigin(wsUrl: string): string {
@@ -50,6 +36,6 @@ export function resolveSyncServers(options: PatchworkSiteOptions): string[] {
   return origins.map(wsToHttpOrigin);
 }
 
-// Emitted by importmap-plugin.ts. keyhive_wasm.wasm is loaded lazily (only
-// when keyhive is actually enabled), so it isn't worth an eager preload.
-export const PRELOAD_WASM_ASSETS = ["automerge.wasm", "subduction.wasm"];
+// Emitted by importmap-plugin.ts. Only automerge's: tabs load nothing else,
+// and the automerge worker fetches subduction's and keyhive's itself.
+export const PRELOAD_WASM_ASSETS = ["automerge.wasm"];

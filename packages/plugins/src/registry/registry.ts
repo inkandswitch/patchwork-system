@@ -125,8 +125,11 @@ export class PluginRegistry<D extends PluginDescription, I = any> {
     const key = sourceOf(url)!;
     const existing = this.#views().get(id);
     if (existing && sourceOf(existing.importUrl) !== key) {
+      // The stack says who registered the newcomer: a package list, a
+      // suggested import, or a tool importing a package itself.
       console.warn(
-        `overriding "${plugin.id}" provided by "${existing.importUrl}" with new plugin provided by "${url}"`
+        `overriding "${plugin.id}" provided by "${existing.importUrl}" with new plugin provided by "${url}"`,
+        new Error().stack
       );
     }
     const entry = packages.get(key);

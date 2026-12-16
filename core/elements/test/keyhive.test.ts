@@ -4,8 +4,11 @@ import {
   type AutomergeUrl,
   type DocHandle,
 } from "@automerge/automerge-repo";
-import type { AutomergeRepoKeyhiveBase } from "@automerge/automerge-repo-keyhive";
-import { packages, type LivePlugin } from "@inkandswitch/patchwork-filesystem";
+import {
+  packages,
+  type LivePlugin,
+  type PatchworkHive,
+} from "@inkandswitch/patchwork-filesystem";
 import { registerRepoProviderElement } from "@inkandswitch/patchwork-providers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,49 +22,43 @@ function settle(ms = 10) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// Waits for the view to have heard `times` access checks: an ingest reaches
-// it through a macrotask, then `accessForDoc`, then microtasks after that.
-async function heard(
-  fake: { accessForDoc: ReturnType<typeof vi.fn> },
-  times: number
-) {
-  await vi.waitFor(() =>
-    expect(fake.accessForDoc).toHaveBeenCalledTimes(times)
-  );
+// Waits for the view to have heard `times` access checks: a change reaches
+// it through a macrotask, then `canRead`, then microtasks after that.
+async function heard(fake: { canRead: ReturnType<typeof vi.fn> }, times: number) {
+  await vi.waitFor(() => expect(fake.canRead).toHaveBeenCalledTimes(times));
   await settle(0);
 }
 
-// A keyhive document id is 32 bytes with something in the back half; the
-// padded-zero 16-byte ids `Repo.create` hands out are legacy docs.
+// A keyhive document id is 32 bytes with something in the back half; a
+// 16-byte id is a doc from before automerge-repo 3.
 function keyhiveUrl(): AutomergeUrl {
   const bytes = new Uint8Array(32);
   bytes.fill((++seq % 250) + 1);
   return stringifyAutomergeUrl(bytes as never);
 }
 
-/** Just enough of `AutomergeRepoKeyhive` for the views' access gate. */
+/** Just enough of a `PatchworkHive` for the views' access gate. */
 function fakeHive(initialAccess: boolean) {
   let access = initialAccess;
   const listeners = new Set<() => void>();
-  const accessForDoc = vi.fn(async () =>
-    access ? { toString: () => "Read" } : undefined
-  );
+  const canRead = vi.fn(async () => access);
   const hive = {
-    active: { individual: { id: "me" } },
-    accessForDoc,
-    networkAdapter: {
-      on: (_event: string, listener: () => void) => listeners.add(listener),
-      off: (_event: string, listener: () => void) => listeners.delete(listener),
+    id: "me",
+    canRead,
+    contactCard: async () => new Uint8Array([1, 2, 3]),
+    onChange: (listener: () => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
-  } as unknown as AutomergeRepoKeyhiveBase;
+  } as unknown as PatchworkHive;
   return {
     hive,
-    accessForDoc,
+    canRead,
     listeners,
     setAccess(value: boolean) {
       access = value;
     },
-    /** Keyhive ingested a remote op (a burst of them, if called repeatedly). */
+    /** Keyhive learned something (a burst of changes, if called repeatedly). */
     ingest() {
       for (const listener of [...listeners]) listener();
     },
@@ -102,8 +99,8 @@ function registerComponent(): Counters & { id: string } {
 describe("keyhive access (component mode)", () => {
   // Component mode waits for a keyhive doc to be ready on the base repo.
   const readyRepo = {
-    findWithProgress: () => ({
-      peek: () => ({ state: "ready" }),
+    query: () => ({
+      state: () => ({ status: "ready" }),
       subscribe: () => () => {},
     }),
   } as unknown as Repo;
@@ -158,17 +155,17 @@ describe("keyhive access (component mode)", () => {
     await vi.waitFor(() => expect(component.mounts).toBe(3));
     expect(fake.listeners.size).toBe(1);
 
-    fake.accessForDoc.mockClear();
+    fake.canRead.mockClear();
     for (let i = 0; i < 5; i++) fake.ingest();
     await heard(fake, 1);
     await settle();
-    expect(fake.accessForDoc).toHaveBeenCalledTimes(1);
+    expect(fake.canRead).toHaveBeenCalledTimes(1);
   });
 
   it("doesn't watch legacy docs", async () => {
     setup(true);
     const component = registerComponent();
-    const legacyUrl = new Repo({}).create({}).url;
+    const legacyUrl = stringifyAutomergeUrl(new Uint8Array(16).fill(7) as never);
     mount(component.id, legacyUrl);
     await vi.waitFor(() => expect(component.mounts).toBe(1));
     expect(fake.listeners.size).toBe(0);
@@ -198,8 +195,8 @@ describe("keyhive access (legacy mode)", () => {
   });
   const flakyRepo = {
     find,
-    findWithProgress: () => ({
-      peek: () => ({ state: "loading" }),
+    query: () => ({
+      state: () => ({ status: "loading" }),
       subscribe: () => () => {},
     }),
   } as unknown as Repo;
@@ -215,10 +212,7 @@ describe("keyhive access (legacy mode)", () => {
 
   it("says a doc isn't shared, offers the reader's card, and opens on a grant", async () => {
     const fake = fakeHive(false);
-    (fake.hive as unknown as { active: object }).active = {
-      individual: { id: "me" },
-      contactCard: { toBytes: () => new Uint8Array([104, 105]) },
-    };
+    fake.hive.contactCard = async () => new Uint8Array([104, 105]);
     const tag = `kh-legacy-${++seq}`;
     registerPatchworkViewElement({ name: tag, repo: flakyRepo, hive: fake.hive });
     const toolId = `kh-tool-${++seq}`;
@@ -236,7 +230,7 @@ describe("keyhive access (legacy mode)", () => {
       module: render,
     });
     registered.push(toolId);
-    backing = realRepo.create({ "@patchwork": { type: "kh-type" } });
+    backing = await realRepo.create({ "@patchwork": { type: "kh-type" } });
     available = true;
     const writeText = vi.fn(async () => {});
     vi.stubGlobal("navigator", { clipboard: { writeText } });
@@ -280,7 +274,7 @@ describe("keyhive access (legacy mode)", () => {
       repo: connectingRepo,
       hive: fake.hive,
     });
-    backing = realRepo.create({ "@patchwork": { type: "kh-type" } });
+    backing = await realRepo.create({ "@patchwork": { type: "kh-type" } });
     available = false;
     find.mockClear();
 
@@ -325,7 +319,7 @@ describe("keyhive access (legacy mode)", () => {
     });
     registered.push(toolId);
 
-    backing = realRepo.create({ "@patchwork": { type: "kh-type" } });
+    backing = await realRepo.create({ "@patchwork": { type: "kh-type" } });
     available = false;
     find.mockClear();
 
@@ -380,7 +374,7 @@ describe("keyhive access (legacy mode)", () => {
     });
     registered.push(toolId);
 
-    backing = realRepo.create({ "@patchwork": { type: "kh-type" } });
+    backing = await realRepo.create({ "@patchwork": { type: "kh-type" } });
     available = false;
     find.mockClear();
 
@@ -439,7 +433,7 @@ describe("keyhive access (legacy mode)", () => {
     });
     registered.push(toolId);
 
-    backing = realRepo.create({ "@patchwork": { type: "kh-type" } });
+    backing = await realRepo.create({ "@patchwork": { type: "kh-type" } });
     available = false;
     find.mockClear();
 
@@ -470,7 +464,7 @@ describe("keyhive access (legacy mode)", () => {
     resolveRetry(backing);
     await settle();
 
-    expect(fake.accessForDoc).toHaveBeenCalledTimes(4);
+    expect(fake.canRead).toHaveBeenCalledTimes(4);
     expect(tool.mounts).toBe(0);
   });
 
@@ -497,7 +491,7 @@ describe("keyhive access (legacy mode)", () => {
     });
     registered.push(toolId);
 
-    backing = realRepo.create({ "@patchwork": { type: "kh-type" } });
+    backing = await realRepo.create({ "@patchwork": { type: "kh-type" } });
     available = false;
     find.mockClear();
 
@@ -544,7 +538,7 @@ describe("keyhive access (legacy mode)", () => {
     });
     registered.push(toolId);
 
-    const handle = realRepo.create({ "@patchwork": { type: "kh-type" } });
+    const handle = await realRepo.create({ "@patchwork": { type: "kh-type" } });
     // like the real repo: once unavailable, `find` rejects straight away
     // until something re-arms the sync, and a re-armed sync only finds the
     // doc if the server has it by then
@@ -568,11 +562,13 @@ describe("keyhive access (legacy mode)", () => {
         }
         return handle;
       }),
-      findWithProgress: () => ({
-        peek: () => ({ state }),
-        subscribe: (listener: (p: { state: string }) => void) => {
-          listeners.add(listener);
-          return () => listeners.delete(listener);
+      query: () => ({
+        state: () => ({ status: state }),
+        subscribe: (listener: (q: { status: string }) => void) => {
+          const heard = ({ state }: { state: string }) =>
+            listener({ status: state });
+          listeners.add(heard);
+          return () => listeners.delete(heard);
         },
       }),
       resyncSubduction,
@@ -598,14 +594,19 @@ describe("keyhive access (legacy mode)", () => {
 
 // A failed load of a keyhive doc used to leave the view blank until reload.
 describe("failed loads (component mode)", () => {
-  type Progress = {
-    peek: () => { state: string; error?: Error };
-    subscribe: (cb: (s: { state: string; error?: Error }) => void) => () => void;
+  type Query = {
+    state: () => { status: string; error?: Error };
+    subscribe: (cb: (q: { status: string; error?: Error }) => void) => () => void;
   };
+  // the tests speak in findWithProgress's `state`; the view reads `status`
+  const asQuery = ({ state, error }: { state: string; error?: Error }) => ({
+    status: state,
+    error,
+  });
 
   let current: { state: string; error?: Error };
   let listeners: Set<(s: { state: string; error?: Error }) => void>;
-  let findWithProgress: ReturnType<typeof vi.fn>;
+  let query: ReturnType<typeof vi.fn>;
   let resyncSubduction: ReturnType<typeof vi.fn>;
   let tag: string;
   let component: ReturnType<typeof registerComponent>;
@@ -618,17 +619,18 @@ describe("failed loads (component mode)", () => {
   function setup(initial: { state: string; error?: Error }) {
     current = initial;
     listeners = new Set();
-    findWithProgress = vi.fn(
-      (): Progress => ({
-        peek: () => current,
+    query = vi.fn(
+      (): Query => ({
+        state: () => asQuery(current),
         subscribe: (cb) => {
-          listeners.add(cb);
-          return () => listeners.delete(cb);
+          const heard = (s: { state: string; error?: Error }) => cb(asQuery(s));
+          listeners.add(heard);
+          return () => listeners.delete(heard);
         },
       })
     );
     resyncSubduction = vi.fn();
-    const repo = { findWithProgress, resyncSubduction } as unknown as Repo;
+    const repo = { query, resyncSubduction } as unknown as Repo;
     tag = `kh-failed-${++seq}`;
     registerPatchworkViewElement({
       name: tag,
@@ -663,16 +665,16 @@ describe("failed loads (component mode)", () => {
     mount();
     await vi.advanceTimersByTimeAsync(0);
     expect(component.mounts).toBe(0);
-    expect(findWithProgress).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledTimes(1);
 
     current = { state: "ready" };
     await vi.advanceTimersByTimeAsync(1000);
-    expect(findWithProgress).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenCalledTimes(2);
     expect(component.mounts).toBe(1);
 
     // a mounted view stops retrying
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(findWithProgress).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenCalledTimes(2);
   });
 
   it("retries a failure that arrives while waiting", async () => {
@@ -695,15 +697,15 @@ describe("failed loads (component mode)", () => {
     expect(resyncSubduction).toHaveBeenCalledTimes(1);
 
     await vi.advanceTimersByTimeAsync(999);
-    expect(findWithProgress).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledTimes(1);
     await vi.advanceTimersByTimeAsync(1);
-    expect(findWithProgress).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenCalledTimes(2);
 
     // the second failure waits twice as long
     await vi.advanceTimersByTimeAsync(1999);
-    expect(findWithProgress).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(1);
-    expect(findWithProgress).toHaveBeenCalledTimes(3);
+    expect(query).toHaveBeenCalledTimes(3);
     expect(resyncSubduction).toHaveBeenCalledTimes(3);
 
     // a success resets the count: the next failure waits the first delay again
@@ -713,9 +715,9 @@ describe("failed loads (component mode)", () => {
     current = { state: "failed", error: new Error("again") };
     view.setAttribute("url", keyhiveUrl());
     await vi.advanceTimersByTimeAsync(0);
-    findWithProgress.mockClear();
+    query.mockClear();
     await vi.advanceTimersByTimeAsync(1000);
-    expect(findWithProgress).toHaveBeenCalledTimes(1);
+    expect(query).toHaveBeenCalledTimes(1);
   });
 
   it("retries an unavailable doc on the timer until it is ready", async () => {
@@ -728,7 +730,7 @@ describe("failed loads (component mode)", () => {
     // the resync puts the query back to loading, which doesn't cancel the timer
     setState({ state: "loading" });
     await vi.advanceTimersByTimeAsync(1000);
-    expect(findWithProgress).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenCalledTimes(2);
     expect(component.mounts).toBe(0);
 
     // the round finds nothing, so the restarted view hears unavailable again
@@ -750,10 +752,10 @@ describe("failed loads (component mode)", () => {
     setState({ state: "ready" });
     await vi.advanceTimersByTimeAsync(0);
     expect(component.mounts).toBe(1);
-    expect(findWithProgress).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenCalledTimes(2);
 
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(findWithProgress).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenCalledTimes(2);
     expect(component.mounts).toBe(1);
   });
 
@@ -763,10 +765,10 @@ describe("failed loads (component mode)", () => {
     await vi.advanceTimersByTimeAsync(0);
     view.remove();
     await vi.advanceTimersByTimeAsync(0);
-    findWithProgress.mockClear();
+    query.mockClear();
 
     await vi.advanceTimersByTimeAsync(60_000);
-    expect(findWithProgress).not.toHaveBeenCalled();
+    expect(query).not.toHaveBeenCalled();
     expect(vi.getTimerCount()).toBe(0);
   });
 });
