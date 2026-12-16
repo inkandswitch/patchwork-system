@@ -5,7 +5,6 @@ import {
   type Repo,
 } from "@automerge/automerge-repo/slim";
 import type { HasPatchworkMetadata } from "./metadata.js";
-import { isKeyhiveDoc } from "./keyhive.js";
 
 /**
  * Site-facing view of the account document. Scalar tool-id fields are written
@@ -27,11 +26,6 @@ export type AccountDoc = {
   toolStorage?: Record<string, AutomergeUrl>;
 };
 
-// Structural, so filesystem takes no keyhive dependency.
-type AutomergeRepoKeyhive = {
-  addSyncServerRelayToDoc(url: AutomergeUrl): Promise<unknown>;
-};
-
 export type AccountCreator<D = AccountDoc> = (
   accountHandle: DocHandle<D & HasPatchworkMetadata>,
   repo: Repo
@@ -48,7 +42,6 @@ export async function resolveAccountHandle<D = AccountDoc>(
   repo: Repo,
   options: {
     storageKey: string;
-    hive?: AutomergeRepoKeyhive;
     storage?: Pick<Storage, "getItem" | "setItem">;
     createAccount?: AccountCreator<D>;
   }
@@ -85,25 +78,18 @@ export async function resolveAccountHandle<D = AccountDoc>(
     );
   }
 
-  const handle = await createAccountDocument<D>(
-    repo,
-    options.hive,
-    options.createAccount
-  );
+  const handle = await createAccountDocument<D>(repo, options.createAccount);
   storage.setItem(options.storageKey, handle.url);
   return handle;
 }
 
 async function createAccountDocument<D>(
   repo: Repo,
-  hive: AutomergeRepoKeyhive | undefined,
   createAccount: AccountCreator<D> | undefined
 ): Promise<DocHandle<D & HasPatchworkMetadata>> {
-  const handle = await repo.create2<D & HasPatchworkMetadata>();
-  if (hive && isKeyhiveDoc(handle.url)) {
-    await hive.addSyncServerRelayToDoc(handle.url);
-  }
-  handle.change((doc: D & HasPatchworkMetadata) => {
+  // the automerge worker grants the sync server relay on every document
+  const handle = await repo.create<D & HasPatchworkMetadata>();
+  await handle.change((doc: D & HasPatchworkMetadata) => {
     doc["@patchwork"] = { type: "account" };
   });
   await createAccount?.(handle, repo);

@@ -2,7 +2,7 @@
   "name": "patchwork-bench",
   "private": true,
   "type": "module",
-  "description": "Topology benchmarks: shared subduction worker vs a subduction node per tab.",
+  "description": "Benchmarks for the tab, automerge worker and sync server arrangement Patchwork ships.",
   "scripts": {
     "build": "vite build",
     "preview": "vite preview",
@@ -11,14 +11,11 @@
   },
   "dependencies": {
     "@automerge/automerge-repo": "catalog:",
-    "@automerge/automerge-repo-network-broadcastchannel": "catalog:",
-    "@automerge/automerge-repo-storage-indexeddb": "catalog:",
-    "@automerge/automerge-subduction": "catalog:",
     "@inkandswitch/patchwork": "workspace:*",
     "@inkandswitch/patchwork-bootloader": "workspace:*"
   },
   "devDependencies": {
-    "@playwright/test": "1.59.1",
+    "@playwright/test": "1.64.1",
     "@types/node": "catalog:",
     "typescript": "catalog:",
     "vite": "^7.3.5"

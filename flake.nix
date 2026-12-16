@@ -4,7 +4,7 @@
   inputs = {
     command-utils.url = "git+https://tangled.sh/@expede.wtf/nix-command-utils";
     flake-utils.url = "github:numtide/flake-utils";
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
   };
 
   outputs = {
@@ -17,7 +17,8 @@
       pkgs = import nixpkgs { inherit system; };
 
       nodejs = pkgs.nodejs_24;
-      pnpm-pkg = pkgs.pnpm;
+      # Match package.json's `packageManager` major; nixpkgs' default `pnpm` is 12.
+      pnpm-pkg = pkgs.pnpm_11;
       pnpm' = "${pnpm-pkg}/bin/pnpm";
 
       # Pin Playwright's browsers to the Nix-provided driver so E2E runs are

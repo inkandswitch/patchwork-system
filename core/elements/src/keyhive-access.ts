@@ -1,21 +1,19 @@
 import type { AutomergeUrl } from "@automerge/automerge-repo/slim";
-import type { AutomergeRepoKeyhiveBase as AutomergeRepoKeyhive } from "@automerge/automerge-repo-keyhive";
-import { isKeyhiveDoc } from "@inkandswitch/patchwork-filesystem";
+import {
+  isKeyhiveDoc,
+  type PatchworkHive,
+} from "@inkandswitch/patchwork-filesystem";
 import type { Teardowns } from "./lifecycle.js";
 
-type Access = Awaited<ReturnType<AutomergeRepoKeyhive["accessForDoc"]>>;
-
-/** Whether a doc is readable through patchwork's public reader. */
+/** Whether a doc is readable some other way than this device's keyhive. */
 export type PublicAccess = (docUrl: AutomergeUrl) => Promise<boolean>;
 
 let publicAccess: PublicAccess | undefined;
 
 /**
- * How to ask whether a doc is public. On ARK 0.8 a doc made public ("anyone
- * with the link") is granted to patchwork's public reader, not to whoever
- * opens it, and their own keyhive doesn't even hear about it: the server only
- * sends an identity the ops that concern it. So the reader, which fetches and
- * decrypts public docs for everyone, is asked. Setup gives this one.
+ * Another way a doc may be readable, asked when this device's keyhive says
+ * no. The automerge worker's keyhive already counts public docs in
+ * `canRead`, so setup gives none; a site with a reader of its own can.
  */
 export function setPublicAccess(check: PublicAccess | undefined): void {
   publicAccess = check;
@@ -28,100 +26,92 @@ export function publicAccessChanged(): void {
 }
 
 /**
- * Whether the active identity may open `docUrl`: it's been granted access,
- * or the doc is public.
- *
- * A site built on ARK 0.6 (`keyhive.ark`) still has public access, and there
- * `accessForDoc` counts only what was granted to the identity directly. Its
- * `bestAccessForDoc` adds the public grant, so a public doc opens for
- * everyone. 0.8 has no public access of its own: {@link setPublicAccess}.
+ * Whether this device may open `docUrl`: keyhive says it can read it (it was
+ * granted access, or the doc is public), or {@link setPublicAccess}'s check
+ * does.
  */
 export async function hasActiveAccess(
-  hive: AutomergeRepoKeyhive,
+  hive: PatchworkHive,
   docUrl: AutomergeUrl
 ): Promise<boolean> {
-  const id = hive.active.individual.id;
-  const { bestAccessForDoc } = hive as {
-    bestAccessForDoc?: (id: unknown, docUrl: AutomergeUrl) => Promise<Access>;
-  };
-  if (bestAccessForDoc) return !!(await bestAccessForDoc.call(hive, id, docUrl));
-  if (await hive.accessForDoc(id, docUrl)) return true;
+  if (await hive.canRead(docUrl)) return true;
   return publicAccess ? publicAccess(docUrl).catch(() => false) : false;
 }
 
+// One card per hive: each `contactCard()` mints a prekey, and a "not shared"
+// card is shown again on every restart of a view.
+const cardTexts = new WeakMap<PatchworkHive, Promise<string | undefined>>();
+
 /**
- * The active identity's contact card as the phonebook copies it: base64 of
- * its bytes. Undefined when there's no card to give.
+ * This device's contact card as the phonebook copies it: base64 of its
+ * bytes. Undefined when there's no card to give.
  */
 export function contactCardText(
-  hive: AutomergeRepoKeyhive | undefined
-): string | undefined {
-  try {
-    const bytes = hive?.active.contactCard.toBytes();
-    if (!bytes) return undefined;
-    let binary = "";
-    for (const byte of bytes) binary += String.fromCharCode(byte);
-    return btoa(binary);
-  } catch {
-    return undefined;
+  hive: PatchworkHive | undefined
+): Promise<string | undefined> {
+  if (!hive) return Promise.resolve(undefined);
+  let text = cardTexts.get(hive);
+  if (!text) {
+    text = hive.contactCard().then(
+      (bytes) => {
+        let binary = "";
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        return btoa(binary);
+      },
+      () => {
+        // asked again next time
+        cardTexts.delete(hive);
+        return undefined;
+      }
+    );
+    cardTexts.set(hive, text);
   }
+  return text;
 }
 
-/** Called with the active identity's access after keyhive ingests remote ops. */
+/** Called with this device's access after keyhive learns something. */
 export type AccessListener = (hasAccess: boolean) => void;
 
-// The base class only types `networkAdapter` as far as `close` needs it; both
-// ARK generations' adapters emit `ingest-remote` after ingesting remote ops.
-type IngestEmitter = {
-  on(event: "ingest-remote", listener: () => void): unknown;
-  off(event: "ingest-remote", listener: () => void): unknown;
-};
-
 /**
- * One `ingest-remote` listener per hive, fanned out to every watched doc.
- * A burst of ops (they arrive in batches) is coalesced into one pass that
- * checks each watched doc's access once, however many views show it.
+ * One `onChange` listener per hive, fanned out to every watched doc. A burst
+ * of changes (they arrive in batches) is coalesced into one pass that checks
+ * each watched doc's access once, however many views show it.
  */
 class AccessWatcher {
-  readonly #hive: AutomergeRepoKeyhive;
-  readonly #emitter: IngestEmitter;
+  readonly #hive: PatchworkHive;
   readonly #listeners = new Map<AutomergeUrl, Set<AccessListener>>();
-  #attached = false;
+  #detach: (() => void) | undefined;
   #draining = false;
   #dirty = false;
 
-  constructor(hive: AutomergeRepoKeyhive) {
+  constructor(hive: PatchworkHive) {
     this.#hive = hive;
-    this.#emitter = hive.networkAdapter as unknown as IngestEmitter;
   }
 
   watch(url: AutomergeUrl, listener: AccessListener): () => void {
     let listeners = this.#listeners.get(url);
     if (!listeners) this.#listeners.set(url, (listeners = new Set()));
     listeners.add(listener);
-    if (!this.#attached) {
-      this.#attached = true;
-      this.#emitter.on("ingest-remote", this.#onIngest);
-    }
+    this.#detach ??= this.#hive.onChange(this.#onChange);
 
     return () => {
       listeners.delete(listener);
       if (listeners.size === 0 && this.#listeners.get(url) === listeners) {
         this.#listeners.delete(url);
       }
-      if (this.#listeners.size === 0 && this.#attached) {
-        this.#attached = false;
-        this.#emitter.off("ingest-remote", this.#onIngest);
+      if (this.#listeners.size === 0 && this.#detach) {
+        this.#detach();
+        this.#detach = undefined;
       }
     };
   }
 
-  /** Check every watched doc again, as if ops had come in. */
+  /** Check every watched doc again, as if keyhive had changed. */
   recheck(): void {
-    if (this.#listeners.size) this.#onIngest();
+    if (this.#listeners.size) this.#onChange();
   }
 
-  #onIngest = () => {
+  #onChange = () => {
     this.#dirty = true;
     if (this.#draining) return;
     this.#draining = true;
@@ -147,7 +137,7 @@ class AccessWatcher {
     try {
       hasAccess = await hasActiveAccess(this.#hive, url);
     } catch {
-      // Leave every view as it is; the next op checks again.
+      // Leave every view as it is; the next change checks again.
       return;
     }
     // Views that stopped watching during the check don't hear about it.
@@ -159,11 +149,11 @@ class AccessWatcher {
   }
 }
 
-const watchers = new WeakMap<AutomergeRepoKeyhive, AccessWatcher>();
+const watchers = new WeakMap<PatchworkHive, AccessWatcher>();
 // every watcher, for publicAccessChanged; there's one per hive, so a handful
 const allWatchers = new Set<AccessWatcher>();
 
-function watcherFor(hive: AutomergeRepoKeyhive): AccessWatcher {
+function watcherFor(hive: PatchworkHive): AccessWatcher {
   let watcher = watchers.get(hive);
   if (!watcher) {
     watchers.set(hive, (watcher = new AccessWatcher(hive)));
@@ -179,10 +169,10 @@ function watcherFor(hive: AutomergeRepoKeyhive): AccessWatcher {
  *
  * Resolves true when the view may mount — there's no hive, `url` is a legacy
  * (padded-zero) doc keyhive doesn't govern, or access is granted. A failed
- * check counts as no access; the next op checks again.
+ * check counts as no access; the next change checks again.
  */
 export async function gateOnAccess(
-  hive: AutomergeRepoKeyhive | undefined,
+  hive: PatchworkHive | undefined,
   url: AutomergeUrl,
   teardowns: Teardowns,
   onChange: AccessListener

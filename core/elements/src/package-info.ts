@@ -254,6 +254,7 @@ export interface PackageHistory {
 export async function readHistory(repo: Repo, url: string): Promise<PackageHistory> {
   const handle = await repo.find(bareAutomergeUrl(url));
   const doc = handle.doc();
+  if (!doc) throw new Error(`no folder doc at ${url}`);
   // give the page a moment before walking what may be a long history
   await new Promise((resolve) => setTimeout(resolve, 0));
   const metas = Automerge.getChangesMetaSince(doc, []);

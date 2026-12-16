@@ -1,16 +1,17 @@
 import type { DocHandle, Repo } from "@automerge/automerge-repo/slim";
-import type { AutomergeRepoKeyhiveBase as AutomergeRepoKeyhive } from "@automerge/automerge-repo-keyhive";
 import {
   getType,
   packages,
   type HasPatchworkMetadata,
+  type PatchworkHive,
   type PackageEntry,
   type PluginView,
 } from "@inkandswitch/patchwork-filesystem";
 
 export type ToolElement = HTMLElement & {
   repo: Repo;
-  hive?: AutomergeRepoKeyhive;
+  /** Keyhive, as it answers for this device, when the site has one. */
+  hive?: PatchworkHive;
 };
 
 export type ToolRender<T = unknown> = (
@@ -58,8 +59,11 @@ export function toolsForType(type: string): ToolView[] {
  * type ahead of one for anything, then by id. Only from packages a package
  * list added, so some JS registering a tool doesn't take over a datatype.
  */
-export function defaultTool(doc: HasPatchworkMetadata): ToolView | undefined {
-  const type = getType(doc)?.toLowerCase();
+export function defaultTool(
+  doc: HasPatchworkMetadata | undefined
+): ToolView | undefined {
+  // a sub-handle's path may not exist (yet): then there's no doc to open
+  const type = getType(doc ?? {})?.toLowerCase();
   if (!type) return undefined;
   const score = (tool: ToolView) => {
     const supported = [tool.supportedDatatypes]

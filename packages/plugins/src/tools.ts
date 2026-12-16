@@ -11,10 +11,9 @@ import type {
 import {
   getType,
   type HasPatchworkMetadata,
+  type PatchworkHive,
 } from "@inkandswitch/patchwork-filesystem";
 import { getRegistry } from "./registry/index.js";
-
-import type { AutomergeRepoKeyhiveBase as AutomergeRepoKeyhive } from "@automerge/automerge-repo-keyhive";
 
 /** @deprecated Use `ToolRender` from `@inkandswitch/patchwork-elements`. */
 export type ToolImplementation<T = unknown> = ToolRender<T>;
@@ -23,7 +22,8 @@ export type ToolImplementation<T = unknown> = ToolRender<T>;
 /** @deprecated Use `ToolElement` from `@inkandswitch/patchwork-elements`. */
 export type ToolElement = HTMLElement & {
   repo: Repo;
-  hive?: AutomergeRepoKeyhive;
+  /** Keyhive, as it answers for this device, when the site has one. */
+  hive?: PatchworkHive;
 };
 
 /** @deprecated Use `ToolRender` from `@inkandswitch/patchwork-elements`. */

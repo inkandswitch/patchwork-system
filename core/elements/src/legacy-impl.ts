@@ -19,9 +19,9 @@ import {
   type ImportedPackage,
   type PackageJsonAt,
   type PackageTracker,
+  type PatchworkHive,
 } from "@inkandswitch/patchwork-filesystem";
 import debug from "debug";
-import type { AutomergeRepoKeyhiveBase as AutomergeRepoKeyhive } from "@automerge/automerge-repo-keyhive";
 import {
   findingCard,
   invalidUrlCard,
@@ -321,12 +321,12 @@ export type LegacyImplParams = {
    * `repo`.
    */
   baseRepo?: Repo;
-  hive?: AutomergeRepoKeyhive;
+  hive?: PatchworkHive;
 };
 
 type HostElement = HTMLElement & {
   repo?: Repo;
-  hive?: AutomergeRepoKeyhive;
+  hive?: PatchworkHive;
 };
 
 const ERROR_STYLE_ID = "patchwork-view-error-style";
@@ -452,7 +452,7 @@ export class LegacyImpl {
   #content: HostElement;
   #repo: Repo;
   #baseRepo: Repo;
-  #hive: AutomergeRepoKeyhive | undefined;
+  #hive: PatchworkHive | undefined;
   // Set on disconnect. The host makes a fresh impl for each connection, so a
   // disposed impl never mounts again, whatever async work is still in flight.
   #disposed = false;
@@ -606,9 +606,9 @@ export class LegacyImpl {
     if (!hasAccess) {
       this.#state = State.unable;
       this.#unableNoAccess = true;
-      this.#showCard("not-shared", () =>
-        notSharedCard({ contactCard: contactCardText(this.#hive) })
-      );
+      const contactCard = await contactCardText(this.#hive);
+      if (epoch !== this.#initEpoch) return;
+      this.#showCard("not-shared", () => notSharedCard({ contactCard }));
       return;
     }
 
@@ -808,7 +808,7 @@ export class LegacyImpl {
     const supported = added.supportedDatatypes;
     if (!supported) return false;
     if (supported === "*" || supported.includes("*")) return true;
-    const type = this.#handle ? getType(this.#handle.doc()) : undefined;
+    const type = this.#handle ? getType(this.#handle.doc() ?? {}) : undefined;
     return type != null && supports(added, type);
   }
 
@@ -881,8 +881,9 @@ export class LegacyImpl {
       return;
     }
 
+    // a sub-handle's path may not exist (yet): then there's no doc
     const doc = this.#handle.doc();
-    const type = getType(doc);
+    const type = getType(doc ?? {});
     const fallbackTool = defaultTool(doc);
     this.#fallback = fallbackTool;
     const chosen = this.#chosenToolId();
@@ -937,7 +938,7 @@ export class LegacyImpl {
     this.#state = State.unable;
     const epoch = this.#initEpoch;
     const toolId = this.#toolId;
-    const type = this.#handle ? getType(this.#handle.doc()) : undefined;
+    const type = this.#handle ? getType(this.#handle.doc() ?? {}) : undefined;
     const load = this.#loadCode(
       url,
       toolId ?? "this doc's tool",
@@ -994,7 +995,7 @@ export class LegacyImpl {
     try {
       const pinned = await this.#packages.findLatest(url);
       if (pinned === current.pinned || epoch !== this.#initEpoch) return;
-      const type = this.#handle ? getType(this.#handle.doc()) : undefined;
+      const type = this.#handle ? getType(this.#handle.doc() ?? {}) : undefined;
       await loadPackageTool(pinned, this.#toolId, type);
     } catch (error) {
       console.warn(`couldn't load the new version of ${url}`, error);
@@ -1092,7 +1093,7 @@ export class LegacyImpl {
     });
   }
 
-  #showMissingType(doc: HasPatchworkMetadata): void {
+  #showMissingType(doc: HasPatchworkMetadata | undefined): void {
     const handle = this.#handle!;
     const hasMetadata = !!doc && "@patchwork" in doc;
     const anything = anythingTool();
@@ -1280,7 +1281,9 @@ export class LegacyImpl {
   #suggestedImport():
     { url: string; loading: boolean; failed?: string } | undefined {
     if (!this.#docUrl || !this.#handle) return undefined;
-    const url = presentableImportUrl(getSuggestedImportUrl(this.#handle.doc()));
+    const url = presentableImportUrl(
+      getSuggestedImportUrl(this.#handle.doc() ?? {})
+    );
     if (!url) return undefined;
     return {
       url,
@@ -1350,7 +1353,7 @@ export class LegacyImpl {
   // The id of a tool in `plugins` this view would open the doc with.
   #toolIn(plugins: unknown[]): string | undefined {
     const chosen = this.#chosenToolId();
-    const type = this.#handle ? getType(this.#handle.doc()) : undefined;
+    const type = this.#handle ? getType(this.#handle.doc() ?? {}) : undefined;
     return (plugins as (PackagePlugin | null)[]).find((p) => {
       if (p?.type !== "patchwork:tool") return false;
       if (chosen) return p.id?.toLowerCase() === chosen;
@@ -1371,7 +1374,7 @@ export class LegacyImpl {
   #noToolReason(): string {
     const chosen = this.#chosenToolId();
     if (chosen) return `it doesn't have the ${chosen} tool`;
-    const type = this.#handle ? getType(this.#handle.doc()) : undefined;
+    const type = this.#handle ? getType(this.#handle.doc() ?? {}) : undefined;
     return `it doesn't have a tool for ${type ?? "this"}`;
   }
 

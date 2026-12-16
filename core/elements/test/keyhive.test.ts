@@ -4,8 +4,11 @@ import {
   type AutomergeUrl,
   type DocHandle,
 } from "@automerge/automerge-repo";
-import type { AutomergeRepoKeyhiveBase } from "@automerge/automerge-repo-keyhive";
-import { packages, type LivePlugin } from "@inkandswitch/patchwork-filesystem";
+import {
+  packages,
+  type LivePlugin,
+  type PatchworkHive,
+} from "@inkandswitch/patchwork-filesystem";
 import { registerRepoProviderElement } from "@inkandswitch/patchwork-providers";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,14 +22,14 @@ function settle(ms = 10) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-// Waits for the view to have heard `times` access checks: an ingest reaches
-// it through a macrotask, then `accessForDoc`, then microtasks after that.
+// Waits for the view to have heard `times` access checks: a keyhive change
+// reaches it through a macrotask, then `canRead`, then microtasks after that.
 async function heard(
-  fake: { accessForDoc: ReturnType<typeof vi.fn> },
+  fake: { canRead: ReturnType<typeof vi.fn> },
   times: number
 ) {
   await vi.waitFor(() =>
-    expect(fake.accessForDoc).toHaveBeenCalledTimes(times)
+    expect(fake.canRead).toHaveBeenCalledTimes(times)
   );
   await settle(0);
 }
@@ -39,29 +42,41 @@ function keyhiveUrl(): AutomergeUrl {
   return stringifyAutomergeUrl(bytes as never);
 }
 
-/** Just enough of `AutomergeRepoKeyhive` for the views' access gate. */
+// A repo 2 id carried over: 16 bytes, zero-padded to 32.
+function legacyUrl(): AutomergeUrl {
+  const bytes = new Uint8Array(32);
+  bytes.fill((++seq % 250) + 1, 0, 16);
+  return stringifyAutomergeUrl(bytes as never);
+}
+
+/** A `PatchworkHive` whose access and contact card the test sets. */
 function fakeHive(initialAccess: boolean) {
   let access = initialAccess;
+  let card = new Uint8Array();
   const listeners = new Set<() => void>();
-  const accessForDoc = vi.fn(async () =>
-    access ? { toString: () => "Read" } : undefined
-  );
-  const hive = {
-    active: { individual: { id: "me" } },
-    accessForDoc,
-    networkAdapter: {
-      on: (_event: string, listener: () => void) => listeners.add(listener),
-      off: (_event: string, listener: () => void) => listeners.delete(listener),
+  const canRead = vi.fn(async () => access);
+  const hive: PatchworkHive = {
+    id: "0xme",
+    canRead,
+    canWrite: async () => access,
+    onChange(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
-  } as unknown as AutomergeRepoKeyhiveBase;
+    contactCard: async () => card,
+    receiveContactCard: async () => "0xthem",
+  };
   return {
     hive,
-    accessForDoc,
+    canRead,
     listeners,
     setAccess(value: boolean) {
       access = value;
     },
-    /** Keyhive ingested a remote op (a burst of them, if called repeatedly). */
+    setContactCard(bytes: Uint8Array) {
+      card = bytes;
+    },
+    /** Keyhive changed (a burst of changes, if called repeatedly). */
     ingest() {
       for (const listener of [...listeners]) listener();
     },
@@ -158,18 +173,17 @@ describe("keyhive access (component mode)", () => {
     await vi.waitFor(() => expect(component.mounts).toBe(3));
     expect(fake.listeners.size).toBe(1);
 
-    fake.accessForDoc.mockClear();
+    fake.canRead.mockClear();
     for (let i = 0; i < 5; i++) fake.ingest();
     await heard(fake, 1);
     await settle();
-    expect(fake.accessForDoc).toHaveBeenCalledTimes(1);
+    expect(fake.canRead).toHaveBeenCalledTimes(1);
   });
 
   it("doesn't watch legacy docs", async () => {
     setup(true);
     const component = registerComponent();
-    const legacyUrl = new Repo({}).create({}).url;
-    mount(component.id, legacyUrl);
+    mount(component.id, legacyUrl());
     await vi.waitFor(() => expect(component.mounts).toBe(1));
     expect(fake.listeners.size).toBe(0);
   });
@@ -189,7 +203,7 @@ describe("keyhive access (component mode)", () => {
 describe("keyhive access (legacy mode)", () => {
   // The backing repo the overlay resolves against: `find` fails until the
   // test says the doc has synced.
-  const realRepo = new Repo({});
+  const realRepo = new Repo();
   let available = false;
   let backing: DocHandle<unknown>;
   const find = vi.fn(async () => {
@@ -215,10 +229,7 @@ describe("keyhive access (legacy mode)", () => {
 
   it("says a doc isn't shared, offers the reader's card, and opens on a grant", async () => {
     const fake = fakeHive(false);
-    (fake.hive as unknown as { active: object }).active = {
-      individual: { id: "me" },
-      contactCard: { toBytes: () => new Uint8Array([104, 105]) },
-    };
+    fake.setContactCard(new Uint8Array([104, 105]));
     const tag = `kh-legacy-${++seq}`;
     registerPatchworkViewElement({ name: tag, repo: flakyRepo, hive: fake.hive });
     const toolId = `kh-tool-${++seq}`;
@@ -236,7 +247,7 @@ describe("keyhive access (legacy mode)", () => {
       module: render,
     });
     registered.push(toolId);
-    backing = realRepo.create({ "@patchwork": { type: "kh-type" } });
+    backing = await realRepo.create({ "@patchwork": { type: "kh-type" } });
     available = true;
     const writeText = vi.fn(async () => {});
     vi.stubGlobal("navigator", { clipboard: { writeText } });
@@ -280,7 +291,7 @@ describe("keyhive access (legacy mode)", () => {
       repo: connectingRepo,
       hive: fake.hive,
     });
-    backing = realRepo.create({ "@patchwork": { type: "kh-type" } });
+    backing = await realRepo.create({ "@patchwork": { type: "kh-type" } });
     available = false;
     find.mockClear();
 
@@ -325,7 +336,7 @@ describe("keyhive access (legacy mode)", () => {
     });
     registered.push(toolId);
 
-    backing = realRepo.create({ "@patchwork": { type: "kh-type" } });
+    backing = await realRepo.create({ "@patchwork": { type: "kh-type" } });
     available = false;
     find.mockClear();
 
@@ -380,7 +391,7 @@ describe("keyhive access (legacy mode)", () => {
     });
     registered.push(toolId);
 
-    backing = realRepo.create({ "@patchwork": { type: "kh-type" } });
+    backing = await realRepo.create({ "@patchwork": { type: "kh-type" } });
     available = false;
     find.mockClear();
 
@@ -439,7 +450,7 @@ describe("keyhive access (legacy mode)", () => {
     });
     registered.push(toolId);
 
-    backing = realRepo.create({ "@patchwork": { type: "kh-type" } });
+    backing = await realRepo.create({ "@patchwork": { type: "kh-type" } });
     available = false;
     find.mockClear();
 
@@ -470,7 +481,7 @@ describe("keyhive access (legacy mode)", () => {
     resolveRetry(backing);
     await settle();
 
-    expect(fake.accessForDoc).toHaveBeenCalledTimes(4);
+    expect(fake.canRead).toHaveBeenCalledTimes(4);
     expect(tool.mounts).toBe(0);
   });
 
@@ -497,7 +508,7 @@ describe("keyhive access (legacy mode)", () => {
     });
     registered.push(toolId);
 
-    backing = realRepo.create({ "@patchwork": { type: "kh-type" } });
+    backing = await realRepo.create({ "@patchwork": { type: "kh-type" } });
     available = false;
     find.mockClear();
 
@@ -544,7 +555,7 @@ describe("keyhive access (legacy mode)", () => {
     });
     registered.push(toolId);
 
-    const handle = realRepo.create({ "@patchwork": { type: "kh-type" } });
+    const handle = await realRepo.create({ "@patchwork": { type: "kh-type" } });
     // like the real repo: once unavailable, `find` rejects straight away
     // until something re-arms the sync, and a re-armed sync only finds the
     // doc if the server has it by then
