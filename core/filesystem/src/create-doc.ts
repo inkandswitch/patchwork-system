@@ -5,34 +5,7 @@ import {
   type DocHandle,
   type Repo,
 } from "@automerge/automerge-repo/slim";
-import type {
-  LoadablePlugin,
-  LoadedPlugin,
-  PluginDescription,
-} from "./registry/types.js";
-import type { HasPatchworkMetadata } from "@inkandswitch/patchwork-filesystem";
-
-export type DatatypeImplementation<D = unknown> = {
-  init(doc: D, repo: Repo): void;
-  getTitle(doc: D): string;
-  setTitle?(doc: D, title: string): void;
-};
-
-export interface DatatypeDescription extends PluginDescription {
-  type: "patchwork:datatype";
-  icon: string;
-  unlisted?: boolean;
-}
-
-export type Datatype<D = unknown> = LoadablePlugin<
-  DatatypeDescription,
-  DatatypeImplementation<D>
->;
-
-export type LoadedDatatype<D = unknown> = LoadedPlugin<
-  DatatypeDescription,
-  DatatypeImplementation<D>
->;
+import type { HasPatchworkMetadata } from "./metadata.js";
 
 const splitImportUrl = (
   importUrl: string | undefined
@@ -45,10 +18,15 @@ const splitImportUrl = (
 };
 
 export const createDocOfDatatype2 = async <D>(
-  datatype: LoadedDatatype<D>,
+  datatype: {
+    id: string;
+    importUrl?: string;
+    module: { init(doc: D, repo: Repo): void };
+  },
   repo: Repo,
   change?: (doc: D) => void
 ): Promise<DocHandle<D & HasPatchworkMetadata>> => {
+  // the automerge worker grants the sync server relay on every document
   const handle = await repo.create<D & HasPatchworkMetadata>();
   await handle.change((doc: D & HasPatchworkMetadata) => {
     datatype.module.init(doc, repo);

@@ -6,7 +6,7 @@ import {
   defineExtension,
   type SedimentreeSession,
 } from "@automerge/automerge-repo/sedimentree";
-import type { PatchworkDocHive } from "@inkandswitch/patchwork-plugins";
+import type { PatchworkDocHive } from "@inkandswitch/patchwork-filesystem";
 import type { DocKeyhiveCall } from "./protocol.js";
 
 /** What the extension needs of a PortBackend session. */

@@ -1,5 +1,58 @@
 # @inkandswitch/patchwork-bootloader
 
+## 0.9.10
+
+### Patch Changes
+
+- abf884f: Move the `@chee/automerge-repo` packages (repo, the broadcastchannel/messagechannel/websocket network adapters, indexeddb/nodefs storage, react-hooks and vanillajs) from `2.6.0-rabbit.1` to `2.6.0-rabbit.2`, which can load v3-shaped document urls. The `@automerge/automerge` (3.5.0) and `@automerge/automerge-subduction` (0.21.0) pins stay the same.
+- 8d00c62: The service worker and resolvers no longer put a request's URL into a console format string, where a `%c` or `%s` in the URL was interpreted. Their error responses (503, 556, 557, 558) carry the error's message, not its stack; the stack goes to the console.
+- Updated dependencies [1a806dd]
+- Updated dependencies [6aa3aaf]
+- Updated dependencies [30b6eb2]
+  - @inkandswitch/patchwork-elements@6.2.4
+
+## 0.9.9
+
+### Patch Changes
+
+- fef3890: A package can list its plugins in `package.json` under `patchwork.plugins`, keyed by plugin type and then id. Each entry's `export` names a subpath in `exports`. When a package has this field, importing it no longer runs its main entry point. The returned `{ plugins }` comes from `package.json`, and each plugin's `load()` imports only its own export, resolved with the same conditions as before (`patchwork`, `browser`, `import`). It returns that module's default export, or the whole module if there's no default. A plugin with no `export` is still listed, and its `load()` throws. `pluginsFromManifest`, `hasPluginManifest` and `readPluginManifest` are exported for reading the field directly.
+
+  The bootloader reads the manifest on the main thread, since that runs none of the package's code. Its module-loader worker is used only for packages without one.
+
+  ```json
+  {
+    "exports": {
+      "./tools/whatever": { "patchwork": "./dist/whatever.js" }
+    },
+    "patchwork": {
+      "plugins": {
+        "patchwork:tool": {
+          "some-id": {
+            "name": "hehe",
+            "supportedDatatypes": ["a", "b"],
+            "export": "./tools/whatever"
+          }
+        }
+      }
+    }
+  }
+  ```
+
+- Updated dependencies [fef3890]
+- Updated dependencies [cfa22a0]
+  - @inkandswitch/patchwork-filesystem@0.2.21
+  - @inkandswitch/patchwork-plugins@1.2.8
+
+## 0.9.8
+
+### Patch Changes
+
+- e472651: The bootloader depends on `@chee/automerge-repo@2.6.0-rabbit.1` (and its storage, network and vanillajs packages), aliased as `@automerge/automerge-repo`, as the rest of the core has since the catalog moved. 0.9.7 still asked for `2.6.0-subduction.49`, so a site installing `@inkandswitch/patchwork@0.10.2` got that one too, and the build failed in patchwork's patches plugin, which has no patch for it.
+- 0f3687e: `importPluginFromPackage` replaces `importPluginFromFolderDocUrl`. It takes any package url `importPackage` does, an automerge folder doc or an http url, where the old one took only a folder doc. `importPluginFromFolderDocUrl` stays as a deprecated alias. The module-loader worker and `importAutomergePackageViaWorker` take the same urls, and the ModuleWatcher's default import goes through `importPackage`.
+- Updated dependencies [0f3687e]
+- Updated dependencies [afd6c93]
+  - @inkandswitch/patchwork-filesystem@0.2.20
+
 ## 0.9.7
 
 ### Patch Changes

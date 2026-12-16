@@ -1,5 +1,30 @@
 # @inkandswitch/patchwork-elements
 
+## 6.2.4
+
+### Patch Changes
+
+- 1a806dd: The "no tool for this" card on `<patchwork-view>` has the same "open with…" picker as the "can't load {tool}" card when the view's `tool-id` names a tool that isn't registered. Both pickers offer tools of the same kind as the one asked for when there are any: a missing or broken frame tool offers the other `frame-tool`-tagged tools rather than every tool that opens an account. A tool that isn't registered has no tags to read, so it counts as a frame when the account doc's `frameToolId` names it.
+- 6aa3aaf: `<patchwork-view>` takes a `package-url` attribute (and `packageUrl` property) alongside `doc-url` and `tool-id`: a package to take the tool from instead of the registry. The view imports the package, finds the `patchwork:tool` in its `plugins` whose id is `tool-id` (or, with no `tool-id`, its tool for the doc's type), and shows the doc with it, without registering anything. An `automerge:` url without heads is imported pinned to the package doc's heads, and the view remounts with the new version only when those heads move, loading it before taking the old one down. An `automerge:` url with heads, or an http(s) url, stays on the version it names. A package that fails to import gets the "can't load" card, worded to say it's the package containing the tool that didn't load; one that imports but lacks the tool gets a card saying the package doesn't have it.
+- 30b6eb2: The "can't load {tool}" card on `<patchwork-view>` has an "open with…" button next to "try again". It unfolds a searchable list of the other tools that open the doc (its datatype's own first, then ones that open anything), and typing an id that isn't listed offers it as a tool id, the same as the embed frame's tool picker. A tool picked there takes precedence over the view's `tool-id` until `tool-id`, the doc, or its type changes.
+
+## 6.2.3
+
+### Patch Changes
+
+- b5e066f: `<patchwork-view>`'s cards ("can't load this doc", "no tool for this", and the rest) fold down to a small `!` button when the view is too small to read them in: 240px wide or less, or 160px tall or less. Clicking the `!` opens the full card in a popover above the page. The card works this out with a container query, so a card sitting in a thin strip or a narrow sidebar no longer gets cut off. A view with no set height gives its card a 24em height, and a card taller than that scrolls.
+- e3be145: The "can't load" card for a tool whose code didn't load now reloads the page if "try again" fails as well. The browser keeps a failed module import for that URL, so importing it a second time usually fails the same way, and a reload is what actually fixes it. Long error messages on the card, such as a failed import's URL, now wrap inside the card instead of running past its edge.
+
+## 6.2.2
+
+### Patch Changes
+
+- 7078752: `<patchwork-view doc-url>` now says what's wrong in words when it can't show a doc, with cards moved over from threepane, instead of a bare `:(`. They cover a doc it's still finding, one it couldn't get (with the sync server's connection status, and another try when the connection comes back), one not shared with you (with a "copy my card" button), a broken link, a tool whose code didn't load (with "try again"), and a type nothing opens. The no-tool card names the package the doc suggests, offers to load it, and has a details popover listing what its package.json claims and who has written to its folder.
+
+  A new card covers docs with no `@patchwork` type. It offers to open the doc with a tool that opens anything (raw, when that's registered) so you can look inside, and has a "set type" box that writes `@patchwork.type` on the doc. Once the type is set, the view reopens the doc with that type's tool.
+
+  A doc whose type has no tool of its own no longer opens in a `*` tool like raw without being asked. The card offers that tool instead. The view also sends a `patchwork:no-tool` event (`NoToolEvent`) whenever it shows a card in place of a tool, so anything waiting on `patchwork:mounted` can stop waiting. `@automerge/automerge` is now a peer dependency, used to read a suggested package's folder history.
+
 ## 6.2.1
 
 ### Patch Changes

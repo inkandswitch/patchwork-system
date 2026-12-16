@@ -3,7 +3,7 @@ import { Repo, type AutomergeUrl } from "@automerge/automerge-repo/slim";
 import type { PortBackend } from "@inkandswitch/patchwork-bootloader";
 import { AUTOMERGE_WASM } from "@inkandswitch/patchwork-bootloader/emitted";
 import { storagePrefix } from "@inkandswitch/patchwork-bootloader/storage";
-import type { PatchworkHive } from "@inkandswitch/patchwork-plugins";
+import type { PatchworkHive } from "@inkandswitch/patchwork-filesystem";
 import type { SignerIdentity } from "./types.js";
 import debug from "debug";
 

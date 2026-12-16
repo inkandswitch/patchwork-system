@@ -1,6 +1,13 @@
 export * from "./patchwork-view.js";
+export * from "./tools.js";
 export * from "./events.js";
-export { hasActiveAccess } from "./keyhive-access.js";
+export * from "./themes.js";
+export {
+  hasActiveAccess,
+  publicAccessChanged,
+  setPublicAccess,
+  type PublicAccess,
+} from "./keyhive-access.js";
 export type { PatchworkViewAttrs } from "./jsx.js";
 
 // The `<patchwork-view>` JSX intrinsic lives in opt-in entry points, so a

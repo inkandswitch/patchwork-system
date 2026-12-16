@@ -4,7 +4,7 @@ import {
   type DocHandle,
   type Repo,
 } from "@automerge/automerge-repo/slim";
-import type { HasPatchworkMetadata } from "@inkandswitch/patchwork-filesystem";
+import type { HasPatchworkMetadata } from "./metadata.js";
 
 /**
  * Site-facing view of the account document. Scalar tool-id fields are written
@@ -21,6 +21,9 @@ export type AccountDoc = {
   rootFolderUrl?: AutomergeUrl;
   moduleSettingsUrl?: AutomergeUrl;
   contactUrl?: AutomergeUrl;
+  /** A private doc per tool id, made on first use by the frame's
+      `patchwork:tool-storage` provider. */
+  toolStorage?: Record<string, AutomergeUrl>;
 };
 
 export type AccountCreator<D = AccountDoc> = (
@@ -84,6 +87,7 @@ async function createAccountDocument<D>(
   repo: Repo,
   createAccount: AccountCreator<D> | undefined
 ): Promise<DocHandle<D & HasPatchworkMetadata>> {
+  // the automerge worker grants the sync server relay on every document
   const handle = await repo.create<D & HasPatchworkMetadata>();
   await handle.change((doc: D & HasPatchworkMetadata) => {
     doc["@patchwork"] = { type: "account" };

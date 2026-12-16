@@ -23,24 +23,21 @@ import * as Automerge from "@automerge/automerge/slim";
 import * as AutomergeRepo from "@automerge/automerge-repo/slim";
 
 import {
+  type AccountDoc,
+  type PatchworkHive,
   ModuleWatcher,
+  packages,
+  resolveAccountHandle,
   trackPackagesViaServiceWorker,
 } from "@inkandswitch/patchwork-filesystem";
 import { importAutomergePackageViaWorker } from "@inkandswitch/patchwork-bootloader/module-loader";
-import { registerPatchworkViewElement } from "@inkandswitch/patchwork-elements";
-import { registerRepoProviderElement } from "@inkandswitch/patchwork-providers";
 import {
-  type AccountDoc,
-  type DatatypeDescription,
-  type LoadedDatatype,
-  type PatchworkHive,
-  createDocOfDatatype2,
-  getRegistry,
-  registerPlugins,
-  resolveAccountHandle,
-  unregisterPlugins,
-} from "@inkandswitch/patchwork-plugins";
-import * as plugins from "@inkandswitch/patchwork-plugins";
+  followThemePreferences,
+  registerPatchworkViewElement,
+  startThemes,
+  tools,
+} from "@inkandswitch/patchwork-elements";
+import { registerRepoProviderElement } from "@inkandswitch/patchwork-providers";
 import setupServiceWorker, {
   resolveHandoffsWith,
 } from "@inkandswitch/patchwork-bootloader";
@@ -56,9 +53,11 @@ import type {
 } from "./types.js";
 import { createRepo, initWasm } from "./repo.js";
 import { watchDocument, watchServerHeads } from "./watch-document.js";
-import { createRouter, type Router } from "./router.js";
+import { createDocOfType, createRouter, type Router } from "./router.js";
 import { createDefaultAccount } from "./createAccount.js";
 import { showBootStatus } from "./boot-status.js";
+import { loadFolderTree } from "./folder-tree.js";
+import { wireModuleSettings } from "./module-settings.js";
 import {
   hashTools,
   planLoadOrder,
@@ -115,7 +114,8 @@ export function setup(options: PatchworkOptions = {}): Promise<Patchwork> {
   const done = doSetup(options, progress, report, () => {
     // A site's own stuck screen goes on hearing it isn't any more.
     if (progress.stuck) report({ stuck: false });
-    status.done();
+    // The box stays up while the rest of the packages load.
+    status.mounted();
   });
   void done.then(
     () => log("patchwork setup complete"),
@@ -141,6 +141,10 @@ async function doSetup(
   const routing = options.routing ?? "hash";
 
   log("booting", options);
+
+  // The site's default theme for now, and every theme's stylesheet as its
+  // package registers. The account's choice joins once the account is open.
+  startThemes();
 
   if (!options.repo) await initWasm();
 
@@ -225,12 +229,11 @@ async function doSetup(
         },
       });
     },
-    // Counted by settings entry; registered under the url that was loaded,
-    // which for a branch package is a different document.
-    (moduleKey, importUrl) => {
+    // Counted by settings entry. The watcher takes the package out of the
+    // database itself.
+    (moduleKey) => {
       loaded.delete(moduleKey);
       loadOrder.unloaded(moduleKey);
-      unregisterPlugins(importUrl);
     },
     options.importModulesInWorker === false
       ? undefined
@@ -242,6 +245,22 @@ async function doSetup(
       watchDocument({ repo, backend }, url, onChange)
     )
   );
+
+  moduleWatcher.database = packages;
+  packages.onNews((key) => moduleWatcher.recheck(key));
+  // Saved by account. If the saved database can't be opened, stay in memory.
+  const openPackages = (accountUrl: string) =>
+    packages
+      .open(`patchwork-packages ${accountUrl}`)
+      .catch((error) =>
+        console.warn("couldn't open the saved package database", error)
+      );
+  const storedAccountUrl = localStorage.getItem(accountKey);
+  const accountKnown =
+    !!storedAccountUrl && AutomergeRepo.isValidAutomergeUrl(storedAccountUrl);
+  const savedPackagesReady = accountKnown
+    ? openPackages(storedAccountUrl)
+    : undefined;
 
   // What the last visit had on screen loads first: the hash's tools, then
   // the root view's, then the views inside it, and so on.
@@ -269,20 +288,26 @@ async function doSetup(
     storageKey: accountKey,
     createAccount: options.createAccount ?? createDefaultAccount,
   })) as DocHandle<AccountDoc>;
+  const packagesReady = savedPackagesReady ?? openPackages(accountDocHandle.url);
+
+  followThemePreferences(repo, accountDocHandle);
 
   // Once the account's packages are listed too, the list is whole, and a
   // package that's left it since last visit is forgotten.
-  wireModuleSettings(accountDocHandle, moduleWatcher, () => {
-    if (listed) loadOrder.keepOnly(listed);
-  });
+  const accountPackagesLoaded = wireModuleSettings(
+    accountDocHandle,
+    moduleWatcher,
+    () => {
+      if (listed) loadOrder.keepOnly(listed);
+      void moduleWatcher.forgetUnlisted();
+    }
+  );
 
   const toolsLoaded = moduleWatcher.doneLoading.then(
     () =>
       log(
         "doneLoading, tools registered:",
-        getRegistry("patchwork:tool")
-          .all()
-          .map((t: any) => t.id)
+        tools().map((tool) => tool.id)
       ),
     (err: unknown) => console.error("doneLoading rejected:", err)
   );
@@ -301,7 +326,15 @@ async function doSetup(
   let router: Router | undefined;
   if (routing !== false) {
     rootElement.style.visibility = "hidden";
-    await firstToolsLoaded;
+    // Last visit's packages, as soon as they're read back, and newer versions
+    // replace them as they load. Or, with no frame tool to start from (a
+    // first visit), this visit's.
+    await packagesReady;
+    const knowsFrame =
+      options.frameToolId ??
+      accountDocHandle.doc()?.frameToolId ??
+      tools().some((t) => t.tags?.includes("frame-tool") && !t.unlisted);
+    if (!knowsFrame) await firstToolsLoaded;
     router = createRouter({
       rootElement,
       repo,
@@ -311,7 +344,20 @@ async function doSetup(
     });
   }
 
-  installReveal(rootElement, router, toolsLoaded, finished);
+  // The site's packages and the account's, each loaded or given up on.
+  const allLoaded = Promise.allSettled([toolsLoaded, accountPackagesLoaded]);
+
+  // The account's folders, every one of them but none of the files, once
+  // every package is in, so they don't hold any of them up.
+  void allLoaded.then(() => {
+    const rootFolderUrl = accountDocHandle.doc()?.rootFolderUrl;
+    if (!rootFolderUrl) return;
+    return loadFolderTree(repo, rootFolderUrl, {
+      onProgress: (folders) => report({ folders }),
+    });
+  });
+
+  installReveal(rootElement, router, toolsLoaded, allLoaded, finished);
   // Without routing the site puts its own view on screen, so boot is over
   // once setup is.
   if (!router) finished();
@@ -322,25 +368,13 @@ async function doSetup(
     account: accountDocHandle,
     signer: signerIdentity,
     packages: moduleWatcher,
-    plugins,
     sw: {
       subscribeSyncState: (documentId, listener) =>
         subscribeSyncState({ repo, backend }, documentId, listener),
     },
 
-    async create<D>(type: string, init?: (doc: D) => void) {
-      const datatype =
-        await getRegistry<DatatypeDescription>("patchwork:datatype").load(type);
-      if (!datatype) {
-        throw new Error(
-          `patchwork.create: no datatype registered for "${type}"`
-        );
-      }
-      return createDocOfDatatype2(
-        datatype as unknown as LoadedDatatype<D>,
-        repo,
-        init
-      );
+    create<D>(type: string, init?: (doc: D) => void) {
+      return createDocOfType(repo, type, allLoaded, init);
     },
     open(url: AutomergeUrl, openOptions: OpenOptions = {}) {
       rootElement.dispatchEvent(
@@ -348,6 +382,7 @@ async function doSetup(
           detail: {
             url,
             toolId: openOptions.tool,
+            packageUrl: openOptions.package,
             type: openOptions.type,
             title: openOptions.title,
           },
@@ -364,6 +399,7 @@ function installReveal(
   rootElement: HTMLElement,
   router: Router | undefined,
   toolsLoaded: Promise<unknown>,
+  allLoaded: Promise<unknown>,
   onMounted: () => void
 ): void {
   let revealed = false;
@@ -373,8 +409,25 @@ function installReveal(
     rootElement.style.visibility = "visible";
   };
 
+  // A root view with no tool for its doc (the account's frame tool, say)
+  // puts a card up instead. Once every package has loaded, nothing's left to
+  // bring that tool, so the card is the page: show it, and boot is over,
+  // rather than hide it until the reveal timeout and then call boot stuck.
+  let showingCard = false;
+  rootElement.addEventListener("patchwork:no-tool", (event) => {
+    if (event.target !== rootElement) return;
+    showingCard = true;
+    void allLoaded.then(() => {
+      if (!showingCard) return;
+      log("root view has no tool, and every package has loaded");
+      onMounted();
+      reveal();
+    });
+  });
+
   rootElement.addEventListener("patchwork:mounted", (event) => {
     if (event.target !== rootElement) return;
+    showingCard = false;
     log("root element mounted");
     onMounted();
     if (router) {
@@ -428,35 +481,10 @@ function packageName(mod: any): string | undefined {
   return named?.name ?? plugins[0]?.id;
 }
 
+// The watcher adds the package to the database; this only says what's odd.
 function onModuleLoaded(name: string, mod: any): void {
   if (!Array.isArray(mod.plugins)) {
     console.warn(`module ${name} has no plugins array`, Object.keys(mod));
-    return;
-  }
-  log(
-    `registering ${mod.plugins.length} plugin(s) from ${name}`,
-    mod.plugins.map((p: any) => `${p.type}:${p.id}`)
-  );
-  registerPlugins(mod.plugins, name);
-}
-
-/**
- * Feed the account's module settings document to the ModuleWatcher.
- */
-function wireModuleSettings(
-  accountDocHandle: DocHandle<AccountDoc>,
-  moduleWatcher: ModuleWatcher,
-  onLoaded: () => void
-): void {
-  const wire = () => {
-    const url = accountDocHandle.doc()?.moduleSettingsUrl;
-    if (!url) return;
-    void moduleWatcher.addUrl("user", url).then(onLoaded);
-    accountDocHandle.off("change", wire);
-  };
-  wire();
-  if (!accountDocHandle.doc()?.moduleSettingsUrl) {
-    accountDocHandle.on("change", wire);
   }
 }
 

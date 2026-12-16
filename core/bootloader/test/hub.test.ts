@@ -8,7 +8,7 @@ import "@automerge/subduction";
 import "@keyhive/keyhive";
 import { DummySubductionStorageAdapter } from "@automerge/automerge-repo-subduction/helpers/DummySubductionStorageAdapter.js";
 import { parseAutomergeUrl, Repo } from "@automerge/automerge-repo/slim";
-import { docHive } from "@inkandswitch/patchwork-plugins";
+import { docHive } from "@inkandswitch/patchwork-filesystem";
 import { describe, expect, it, vi } from "vitest";
 import { createHub, type Hub } from "../src/hub/hub.js";
 import { PortBackend } from "../src/hub/port-backend.js";

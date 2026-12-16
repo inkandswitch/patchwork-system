@@ -1,18 +1,19 @@
 import type { AutomergeUrl, Repo } from "@automerge/automerge-repo/slim";
-import type { PatchworkHive } from "@inkandswitch/patchwork-plugins";
+import { gateOnAccess } from "./keyhive-access.js";
 import {
-  getRegistry,
-  isLoadablePlugin,
-  type LoadablePlugin,
-  type LoadedPlugin,
-  type PluginDescription,
-} from "@inkandswitch/patchwork-plugins";
+  isKeyhiveDoc,
+  packages,
+  type PatchworkHive,
+  type PackageEntry,
+  type PluginView,
+} from "@inkandswitch/patchwork-filesystem";
 import {
   OverlayRepo,
   registerPatchworkViewTag,
 } from "@inkandswitch/patchwork-providers";
 import { MountedEvent, UnmountedEvent } from "./events.js";
 import { LegacyImpl } from "./legacy-impl.js";
+import { loadRetryDelay, resyncBeforeRetry } from "./load-retry.js";
 import {
   dispatchFromNearestConnected,
   Serialized,
@@ -32,7 +33,7 @@ export type ComponentRender = (
   repo: Repo
 ) => () => void;
 
-export type ComponentDescription = PluginDescription & {
+export type ComponentDescription = {
   id: string;
   type: "patchwork:component";
   name: string;
@@ -40,12 +41,17 @@ export type ComponentDescription = PluginDescription & {
   tags?: string[];
 };
 
-export type LoadedComponent = LoadedPlugin<
-  ComponentDescription,
-  ComponentRender
->;
+export type LoadedComponent = ComponentDescription & {
+  module: ComponentRender;
+};
 
-export type Component = LoadablePlugin<ComponentDescription, ComponentRender>;
+export type Component = ComponentDescription &
+  ({ load: () => Promise<ComponentRender> } | { import: string });
+
+// A component in the package database.
+type ComponentView = PluginView & { module?: ComponentRender };
+
+const COMPONENT = "patchwork:component";
 
 const State = {
   none: "none",
@@ -63,6 +69,7 @@ const ATTRS = {
   url: "url",
   docUrl: "doc-url",
   toolId: "tool-id",
+  packageUrl: "package-url",
 } as const;
 
 export type RegisterPatchworkViewElementParams = {
@@ -84,6 +91,14 @@ export type PatchworkViewElementBase = HTMLElement & {
   repo: Repo;
   docUrl?: AutomergeUrl | null;
   toolId?: string | null;
+  /**
+   * A package to take the tool from, in place of the database: its
+   * `patchwork:tool` with the id `tool-id`, or with no `tool-id`, its tool
+   * for the doc's type. An `automerge:` url without heads follows the
+   * package doc, mounting the new version when its heads move; one with
+   * heads, or an http(s) url, stays put.
+   */
+  packageUrl?: string | null;
 };
 
 export type PatchworkViewElement = PatchworkViewElementBase & {
@@ -98,7 +113,6 @@ declare global {
 }
 
 export type LegacyPatchworkViewElement = PatchworkViewElementBase & {
-  /** Keyhive, as it answers for this device, when the site has one. */
   hive?: PatchworkHive;
 };
 
@@ -118,17 +132,21 @@ export function registerPatchworkViewElement(
 
       #component: string | null = null;
       #url: AutomergeUrl | null = null;
-      #loaded: LoadedComponent | null = null;
+      #loaded: ComponentView | null = null;
       #state: State = State.none;
       #initEpoch = 0;
       #teardowns = new Teardowns();
       #teardown = new Serialized(() => this.#runTeardown());
+      // True when `unable` because access hasn't synced yet.
+      // Receiving a keyhive op can recover this.
+      #unableNoAccess = false;
+      // Failed loads of this view's doc since it last loaded, for the back-off.
+      #retryAttempt = 0;
+      #retryTimer: ReturnType<typeof setTimeout> | null = null;
 
       // Made on first render; `element.repo` is this.
       #overlayRepo: OverlayRepo | null = null;
       repo!: Repo;
-      // Legacy tools run on this element, so they find it as `element.hive`.
-      hive = params.hive;
 
       // Legacy mode runs on this element, not a child, so events dispatched on
       // `<patchwork-view>` and the tool's listeners meet on one node.
@@ -180,12 +198,29 @@ export function registerPatchworkViewElement(
         else this.removeAttribute(ATTRS.toolId);
       }
 
+      get packageUrl(): string | null {
+        return this.getAttribute(ATTRS.packageUrl);
+      }
+
+      set packageUrl(url: string | null) {
+        if (this.packageUrl === url) return;
+        if (url) this.setAttribute(ATTRS.packageUrl, url);
+        else this.removeAttribute(ATTRS.packageUrl);
+      }
+
       static get observedAttributes() {
-        return [ATTRS.component, ATTRS.url, ATTRS.docUrl, ATTRS.toolId];
+        return [
+          ATTRS.component,
+          ATTRS.url,
+          ATTRS.docUrl,
+          ATTRS.toolId,
+          ATTRS.packageUrl,
+        ];
       }
 
       connectedCallback() {
         this.#capturedParent = this.parentElement;
+        (this as { hive?: PatchworkHive }).hive = params.hive;
         this.#component = this.getAttribute(ATTRS.component);
         this.#url = this.getAttribute(ATTRS.url) as AutomergeUrl | null;
         // A same-task remove-and-reinsert (keyed reorder, `insertBefore`)
@@ -207,6 +242,7 @@ export function registerPatchworkViewElement(
         // the teardown has run.
         const overlayRepo = this.#overlayRepo;
         this.#overlayRepo = null;
+        this.#retryAttempt = 0;
         void this.#disposeAfterTeardown(overlayRepo);
       }
 
@@ -231,18 +267,24 @@ export function registerPatchworkViewElement(
         else if (attrName === ATTRS.url) this.#url = val as AutomergeUrl | null;
 
         if (this.#legacyImpl && !this.#wantsComponent()) {
-          if (attrName === ATTRS.docUrl || attrName === ATTRS.toolId) {
+          if (
+            attrName === ATTRS.docUrl ||
+            attrName === ATTRS.toolId ||
+            attrName === ATTRS.packageUrl
+          ) {
             this.#legacyImpl.attributeChangedCallback(attrName, old, val);
           }
           return;
         }
 
-        // While a `component` attribute is set, doc-url and tool-id are
-        // ignored.
+        // While a `component` attribute is set, doc-url, tool-id and
+        // package-url are ignored.
         if (this.#state !== State.none && this.#wantsComponent()) {
           if (attrName !== ATTRS.component && attrName !== ATTRS.url) return;
         }
 
+        // A different component or doc starts the back-off over.
+        this.#retryAttempt = 0;
         void this.#restart();
       }
 
@@ -260,7 +302,9 @@ export function registerPatchworkViewElement(
       #wantsLegacy() {
         return (
           !this.hasAttribute(ATTRS.component) &&
-          (this.hasAttribute(ATTRS.docUrl) || this.hasAttribute(ATTRS.toolId))
+          (this.hasAttribute(ATTRS.docUrl) ||
+            this.hasAttribute(ATTRS.toolId) ||
+            this.hasAttribute(ATTRS.packageUrl))
         );
       }
 
@@ -287,6 +331,8 @@ export function registerPatchworkViewElement(
         if (this.#legacyImpl) return;
         this.#legacyImpl = new LegacyImpl(this, {
           repo: this.#ensureOverlayRepo(),
+          baseRepo: params.repo,
+          hive: params.hive,
         });
         this.#legacyImpl.connectedCallback();
       }
@@ -304,22 +350,77 @@ export function registerPatchworkViewElement(
         if (this.#state != State.none) return;
         if (!this.component) return;
 
-        const registry = getRegistry<ComponentDescription>(
-          "patchwork:component"
-        );
-
         const epoch = ++this.#initEpoch;
         this.#state = State.initializing;
 
-        const removeAddedListener = registry.on("registered", async (added) => {
-          if (added.id !== this.component) return;
-          if (isLoadablePlugin(added)) {
-            registry.load(added.id);
+        const url = this.url;
+        if (url) {
+          const hasAccess = await gateOnAccess(
+            params.hive,
+            url,
+            this.#teardowns,
+            (granted) => this.#onAccessChange(granted)
+          );
+          if (epoch !== this.#initEpoch) return;
+          if (!hasAccess) {
+            this.#state = State.unable;
+            this.#unableNoAccess = true;
+            return;
           }
+
+          // Access is confirmed, but the doc's content may not have synced
+          // yet.
+          if (params.hive && isKeyhiveDoc(url)) {
+            const progress = params.repo.findWithProgress(url);
+            const initial = progress.peek();
+            if (initial.state === "failed") {
+              this.#onLoadFailed(url, initial.error, epoch);
+              return;
+            }
+            if (initial.state !== "ready") {
+              this.#state = State.unable;
+              if (initial.state === "unavailable") {
+                this.#onUnavailable(url, epoch);
+              }
+              const unsubscribe = progress.subscribe((queryState) => {
+                if (epoch !== this.#initEpoch) return;
+                if (queryState.state === "ready") {
+                  void this.#restart();
+                } else if (queryState.state === "unavailable") {
+                  this.#onUnavailable(url, epoch);
+                } else if (queryState.state === "failed") {
+                  this.#onLoadFailed(url, queryState.error, epoch);
+                }
+              });
+              this.#teardowns.add(unsubscribe);
+              return;
+            }
+          }
+          this.#retryAttempt = 0;
+        }
+
+        if (epoch !== this.#initEpoch) return;
+
+        // A package that brings this component, or a new version of one.
+        const loadAdded = (entry: PackageEntry) => {
+          const view = this.component
+            ? packages.plugin(COMPONENT, this.component)
+            : undefined;
+          if (view?.package === entry) this.#load(view);
+        };
+        const removeAddedListener = packages.on("added", loadAdded);
+        const removeReplacedListener = packages.on("replaced", loadAdded);
+        const removeRemovedListener = packages.on("removed", (entry) => {
+          if (this.#loaded?.package.key === entry.key) void this.#restart();
         });
 
-        const removeLoadedListener = registry.on("loaded", async (loaded) => {
-          if (loaded.id !== this.component) return;
+        const removeLoadedListener = packages.on("loaded", async (loaded) => {
+          if (
+            loaded.type !== COMPONENT ||
+            loaded.id !== this.component?.toLowerCase() ||
+            packages.plugin(COMPONENT, loaded.id)?.package !== loaded.package
+          )
+            return;
 
           if (this.#state == "unable" || this.#state == "initializing") {
             this.#queueRender();
@@ -336,6 +437,8 @@ export function registerPatchworkViewElement(
 
         this.#teardowns.add(() => {
           removeAddedListener();
+          removeReplacedListener();
+          removeRemovedListener();
           removeLoadedListener();
         });
 
@@ -343,6 +446,52 @@ export function registerPatchworkViewElement(
 
         this.#queueRender();
       };
+
+      // Once it's in, the "loaded" listener renders it.
+      #load(view: PluginView) {
+        packages.load(view).catch((error) => {
+          console.warn(
+            `patchwork-view: failed to load component "${view.id}"`,
+            error
+          );
+        });
+      }
+
+      // A failed load isn't final: the doc may just not have synced yet. The
+      // restart runs through the normal teardown, so the epoch, the teardowns
+      // and the serialized `#restart` keep a stale timer from landing; the
+      // timer is itself a teardown, so a disconnect or a newer restart clears
+      // it.
+      #onLoadFailed(url: AutomergeUrl, error: Error, epoch: number) {
+        console.error(`patchwork-view: failed to load ${url}`, error);
+        if (this.#state === State.error) return;
+        this.#state = State.error;
+        this.#scheduleRetry(url, epoch);
+      }
+
+      // The state a view really gets stuck in: the doc isn't there yet, and
+      // nothing re-asks. The subscription stays, so a `ready` that comes
+      // before the timer restarts at once (the restart clears the timer).
+      #onUnavailable(url: AutomergeUrl, epoch: number) {
+        this.#scheduleRetry(url, epoch);
+      }
+
+      // One timer at a time; a repeat report while it's pending keeps it.
+      #scheduleRetry(url: AutomergeUrl, epoch: number) {
+        if (this.#retryTimer) return;
+        const delay = loadRetryDelay(this.#retryAttempt++);
+        resyncBeforeRetry(params.repo, url, (err) =>
+          log("resync of %s failed: %o", url, err)
+        );
+        this.#retryTimer = setTimeout(() => {
+          this.#retryTimer = null;
+          if (epoch === this.#initEpoch) void this.#restart();
+        }, delay);
+        this.#teardowns.add(() => {
+          if (this.#retryTimer) clearTimeout(this.#retryTimer);
+          this.#retryTimer = null;
+        });
+      }
 
       async #runTeardown() {
         if (this.#legacyImpl) {
@@ -360,6 +509,7 @@ export function registerPatchworkViewElement(
           await this.#teardowns.run();
 
           this.#loaded = null;
+          this.#unableNoAccess = false;
           this.#state = State.none;
 
           if (wasMounted && mountedComponentId) {
@@ -375,6 +525,13 @@ export function registerPatchworkViewElement(
         this.#overlayRepo = null;
       }
 
+      #onAccessChange(hasAccess: boolean) {
+        const granted =
+          hasAccess && this.#state === State.unable && this.#unableNoAccess;
+        const revoked = !hasAccess && this.#state === State.rendered;
+        if (granted || revoked) void this.#restart();
+      }
+
       #queueRender() {
         if (this.#state == "none") return;
         if (this.#state == "rendering") return;
@@ -387,7 +544,7 @@ export function registerPatchworkViewElement(
 
       // A render mustn't land during a teardown: its cleanup would join a set
       // the teardown already drained, and never run. The epoch bumps first
-      // thing, but registry listeners can queue a render (with the new epoch)
+      // thing, but database listeners can queue a render (with the new epoch)
       // until their own cleanup runs, hence the in-flight check.
       #mayRender(epoch: number) {
         return epoch === this.#initEpoch && !this.#teardown.pending;
@@ -401,8 +558,8 @@ export function registerPatchworkViewElement(
         }
 
         const componentId = this.component;
-        const registry = getRegistry<LoadedComponent>("patchwork:component");
-        this.#loaded = registry.get(componentId) ?? null;
+        this.#loaded =
+          (packages.plugin(COMPONENT, componentId) as ComponentView) ?? null;
 
         if (!this.#loaded) {
           this.#state = "unable";
@@ -413,16 +570,9 @@ export function registerPatchworkViewElement(
         }
 
         if (!this.#loaded.module) {
-          registry.load(this.#loaded.id);
-          if (registry.isLoading(this.#loaded.id)) {
-            this.#state = "unable";
-            log(`loading component "${componentId}"`);
-          } else {
-            this.#state = "unable";
-            console.warn(
-              `patchwork-view: failed to load component "${componentId}"`
-            );
-          }
+          this.#state = "unable";
+          log(`loading component "${componentId}"`);
+          this.#load(this.#loaded);
           return;
         }
 

@@ -3,10 +3,10 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/inkandswitch/patchwork-system.git",
-    "directory": "core/plugins"
+    "directory": "packages/plugins"
   },
   "type": "module",
-  "version": "1.2.7",
+  "version": "1.2.9",
   "author": "Ink & Switch",
   "description": "",
   "main": "dist/index.js",
@@ -20,9 +20,11 @@
   "peerDependencies": {
     "@automerge/automerge": "*",
     "@automerge/automerge-repo": "*",
+    "@inkandswitch/patchwork-elements": "workspace:^",
     "@inkandswitch/patchwork-filesystem": "workspace:^"
   },
   "dependencies": {
+    "@inkandswitch/patchwork-providers": "workspace:^",
     "@types/debug": "^4.1.13",
     "@types/node": "^20.19.41",
     "debug": "^4.4.3",
@@ -32,7 +34,9 @@
   "devDependencies": {
     "@automerge/automerge": "catalog:",
     "@automerge/automerge-repo": "catalog:",
+    "@inkandswitch/patchwork-elements": "workspace:^",
     "@inkandswitch/patchwork-filesystem": "workspace:^",
-    "@types/react": "catalog:"
+    "@types/react": "catalog:",
+    "happy-dom": "^20.0.0"
   }
 }

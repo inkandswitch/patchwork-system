@@ -11,10 +11,7 @@ import type {
   AccountCreator,
   AccountDoc,
   PatchworkHive,
-} from "@inkandswitch/patchwork-plugins";
-import type * as pluginsNS from "@inkandswitch/patchwork-plugins";
-
-export type PluginsApi = typeof pluginsNS;
+} from "@inkandswitch/patchwork-filesystem";
 
 export type SignerIdentity = { peerId: string; verifyingKey: string };
 
@@ -40,6 +37,8 @@ export interface ServiceWorkerApi {
 
 export interface OpenOptions {
   tool?: string;
+  /** The package to take `tool` from, when several bring that id. */
+  package?: string;
   type?: string;
   title?: string;
 }
@@ -149,6 +148,12 @@ export type BootStage =
 
 export interface BootProgress {
   stage: BootStage;
+  /**
+   * How many of the account's folders have been found so far, while boot
+   * finds them all once every package has loaded. `done` once there are no
+   * more.
+   */
+  folders?: { found: number; done: boolean };
   /** How many of the listed packages have loaded, and the name of the last. */
   packages?: { loaded: number; total: number; latest?: string };
   /**
@@ -179,6 +184,5 @@ export interface Patchwork {
   find<D>(url: AutomergeUrl): Promise<DocHandle<D>>;
 
   readonly packages: ModuleWatcher;
-  readonly plugins: PluginsApi;
   readonly sw: ServiceWorkerApi;
 }

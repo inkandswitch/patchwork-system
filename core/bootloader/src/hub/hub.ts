@@ -21,7 +21,7 @@ import {
   Identifier,
   Power,
 } from "@keyhive/keyhive/slim";
-import type { HiveMember, HivePower } from "@inkandswitch/patchwork-plugins";
+import type { HiveMember, HivePower } from "@inkandswitch/patchwork-filesystem";
 import type { DocKeyhiveCall } from "./protocol.js";
 import { SwitchableNetwork } from "./switchable-network.js";
 import { serveClient, type HubHive } from "./serve.js";

@@ -7,6 +7,8 @@ import {
 } from "@automerge/automerge-repo";
 import { ModuleWatcher } from "../src/module-watcher.js";
 import { importPackageFromHttpUrl } from "../src/packages.js";
+import { PackageDatabase } from "../src/package-db/database.js";
+import type { AddedBy } from "../src/package-db/types.js";
 import {
   fetchLatestViaServiceWorker,
   trackPackagesInRepo,
@@ -31,6 +33,7 @@ function stubFetchManifest(manifestByUrl: Record<string, unknown>) {
         ok: true,
         status: 200,
         json: async () => body,
+        text: async () => JSON.stringify(body),
       } as Response;
     })
   );
@@ -118,6 +121,31 @@ describe("ModuleWatcher static manifest sources", () => {
     await watcher.doneLoading;
 
     expect(ids).toEqual(new Set(["a", "b"]));
+  });
+
+  it("says which package lists have an entry in them", async () => {
+    const systemUrl = "http://example.test/system.json";
+    const userUrl = "http://example.test/user.json";
+    const a = dataModule("export const plugins = [{ id: 'a' }]");
+    const b = dataModule("export const plugins = [{ id: 'b' }]");
+    stubFetchManifest({
+      [systemUrl]: { modules: [a, b] },
+      [userUrl]: { modules: [b] },
+    });
+    const watcher = new ModuleWatcher(
+      {} as unknown as Repo,
+      { system: systemUrl, user: userUrl },
+      () => {}
+    );
+    await watcher.doneLoading;
+
+    expect(watcher.listsWith(a)).toEqual([{ name: "system", url: systemUrl }]);
+    expect(watcher.listsWith(b)).toEqual([
+      { name: "system", url: systemUrl },
+      { name: "user", url: userUrl },
+    ]);
+    expect(watcher.listsWith("https://elsewhere.test/")).toEqual([]);
+    watcher.dispose();
   });
 });
 
@@ -755,15 +783,12 @@ describe("importPackageFromHttpUrl error handling", () => {
   });
 
   it("throws with cause when package.json is fetched but isn't valid JSON", async () => {
-    const parseError = new SyntaxError("Unexpected token < in JSON");
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => ({
         ok: true,
         status: 200,
-        json: async () => {
-          throw parseError;
-        },
+        text: async () => "<html>",
       }))
     );
 
@@ -773,7 +798,7 @@ describe("importPackageFromHttpUrl error handling", () => {
 
     expect(err).toBeInstanceOf(Error);
     expect(err.message).toMatch(/couldn't parse it as JSON/);
-    expect(err.cause).toBe(parseError);
+    expect(err.cause).toBeInstanceOf(SyntaxError);
   });
 });
 
@@ -1146,6 +1171,311 @@ describe("ModuleWatcher.prioritize", () => {
       await ticks();
       expect(started.sort()).toEqual([a, b].sort());
     } finally {
+      watcher.dispose();
+    }
+  });
+});
+
+describe("ModuleWatcher package status", () => {
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  async function setup(importPackage: () => Promise<any>) {
+    const repo = new AutomergeRepo();
+    const doc = await repo.create<any>({ "@patchwork": { type: "folder" } });
+    const settings = await repo.create<any>({
+      "@patchwork": { type: "patchwork:module-settings" },
+      modules: [doc.url],
+    });
+    const tracker: PackageTracker = {
+      findLatest: async (url) => url,
+      watch: () => () => {},
+    };
+    const watcher = new ModuleWatcher(
+      repo,
+      { system: settings.url },
+      () => {},
+      undefined,
+      importPackage,
+      tracker
+    );
+    const events: string[] = [];
+    watcher.addEventListener("status", () =>
+      events.push(watcher.packageStatus(doc.url)?.state ?? "none")
+    );
+    await watcher.doneLoading;
+    const done = async () => {
+      watcher.dispose();
+      await repo.shutdown().catch(() => {});
+    };
+    return { doc, settings, watcher, events, done };
+  }
+
+  it("says a package loaded, and which plugins it brought", async () => {
+    const { doc, watcher, events, done } = await setup(async () => ({
+      plugins: [{ type: "patchwork:tool", id: "demo" }],
+    }));
+    try {
+      expect(watcher.packageStatus(doc.url)).toEqual({
+        state: "loaded",
+        plugins: ["demo"],
+      });
+      expect(watcher.packageStatus(doc.documentId)?.state).toBe("loaded");
+      expect(events).toEqual(["loading", "loaded"]);
+    } finally {
+      await done();
+    }
+  });
+
+  it("says a package failed, and why", async () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { doc, watcher, done } = await setup(async () => {
+      throw new Error("kaboom");
+    });
+    try {
+      expect(watcher.packageStatus(doc.url)).toEqual({
+        state: "failed",
+        error: "kaboom",
+      });
+    } finally {
+      await done();
+      errors.mockRestore();
+    }
+  });
+
+  it("forgets a package that leaves the settings", async () => {
+    const { doc, settings, watcher, events, done } = await setup(async () => ({
+      plugins: [],
+    }));
+    try {
+      await settings.change((d: any) => {
+        d.modules = [];
+      });
+      await pause(100);
+      expect(watcher.packageStatus(doc.url)).toBeUndefined();
+      expect(events.at(-1)).toBe("none");
+    } finally {
+      await done();
+    }
+  });
+
+  it("knows nothing of a document that isn't a package", async () => {
+    const { watcher, done } = await setup(async () => ({ plugins: [] }));
+    try {
+      expect(watcher.packageStatus(AUTOMERGE_URL)).toBeUndefined();
+    } finally {
+      await done();
+    }
+  });
+});
+
+describe("ModuleWatcher package database", () => {
+  const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  // A package doc, listed in the settings, whose lookup answers `latest`.
+  async function setup(importPackage: (url: string) => Promise<any>) {
+    const repo = new AutomergeRepo();
+    const doc = await repo.create<any>({ "@patchwork": { type: "folder" } });
+    const settings = await repo.create<any>({
+      "@patchwork": { type: "patchwork:module-settings" },
+      modules: [doc.url],
+    });
+    const state = { latest: doc.view(doc.heads()).url };
+    const tracker: PackageTracker = {
+      findLatest: async () => state.latest,
+      watch: () => () => {},
+    };
+    const database = new PackageDatabase();
+    const announced = vi.spyOn(database, "announce");
+    const events: string[] = [];
+    const watcher = new ModuleWatcher(
+      repo,
+      { system: settings.url },
+      (url, _mod, key) => {
+        const entry = database.get(doc.url);
+        events.push(`load ${url} ${entry?.version} ${key}`);
+      },
+      undefined,
+      importPackage,
+      tracker
+    );
+    watcher.database = database;
+    await watcher.doneLoading;
+    const done = async () => {
+      watcher.dispose();
+      await repo.shutdown().catch(() => {});
+    };
+    return { repo, doc, settings, state, watcher, database, announced, events, done };
+  }
+
+  const at = (url: string, packageJson: Record<string, unknown> = {}) => ({
+    importUrl: url,
+    base: "http://example.test/pkg/",
+    packageJson,
+    version: url.split("#")[1],
+  });
+
+  it("a loaded package is in the database before onLoad runs", async () => {
+    const packageJson = {
+      exports: { "./tool": "./tool.js" },
+      patchwork: {
+        plugins: {
+          "patchwork:tool": { demo: { name: "Demo", export: "./tool" } },
+        },
+      },
+    };
+    const { doc, state, database, events, done } = await setup(async (url) => ({
+      plugins: [{ type: "patchwork:tool", id: "demo", name: "Demo", load: async () => {} }],
+      package: at(url, packageJson),
+    }));
+    try {
+      const version = state.latest.split("#")[1];
+      expect(events).toEqual([`load ${state.latest} ${version} ${doc.url}`]);
+      const entry = database.get(doc.url)!;
+      expect(entry).toMatchObject({
+        key: doc.url,
+        version,
+        importUrl: state.latest,
+        base: "http://example.test/pkg/",
+        packageJson,
+        addedBy: [{ by: "package-list", entry: doc.url }],
+      });
+      expect(entry.plugins).toEqual([
+        { type: "patchwork:tool", id: "demo", name: "Demo", export: "./tool" },
+      ]);
+    } finally {
+      await done();
+    }
+  });
+
+  it("a new version replaces the entry and is announced", async () => {
+    const { doc, state, watcher, database, announced, done } = await setup(
+      async (url) => ({
+        plugins: [{ type: "patchwork:tool", id: "demo", load: async () => {}, import: "x", module: {} }],
+        package: at(url),
+      })
+    );
+    try {
+      expect(announced.mock.calls).toEqual([[doc.url]]);
+      // Asked again with nothing new: no new version, nothing announced.
+      watcher.recheck(doc.url);
+      await pause(50);
+      expect(announced).toHaveBeenCalledTimes(1);
+
+      await doc.change((d: any) => {
+        d.rev = 1;
+      });
+      state.latest = doc.view(doc.heads()).url;
+      watcher.recheck(doc.url);
+      await pause(50);
+
+      const entry = database.get(doc.url)!;
+      expect(entry.version).toBe(state.latest.split("#")[1]);
+      expect(entry.importUrl).toBe(state.latest);
+      expect(entry.plugins).toEqual([{ type: "patchwork:tool", id: "demo" }]);
+      expect(announced.mock.calls).toEqual([[doc.url], [doc.url]]);
+    } finally {
+      await done();
+    }
+  });
+
+  it("a package leaving the settings is removed", async () => {
+    const { doc, settings, database, done } = await setup(async (url) => ({
+      plugins: [],
+      package: at(url),
+    }));
+    try {
+      expect(database.get(doc.url)).toBeDefined();
+      await settings.change((d: any) => {
+        d.modules = [];
+      });
+      await pause(100);
+      expect(database.get(doc.url)).toBeUndefined();
+    } finally {
+      await done();
+    }
+  });
+
+  it("a saved package that left the list is removed once the lists are read", async () => {
+    const { doc, database, watcher, done } = await setup(async (url) => ({
+      plugins: [],
+      package: at(url),
+    }));
+    let hydrate!: () => void;
+    database.ready = new Promise<void>((resolve) => (hydrate = resolve));
+    const saved = (key: string, ...addedBy: AddedBy[]) => {
+      for (const by of addedBy) {
+        database.add({ ...at(`${key}#v`), key, plugins: [], addedBy: by });
+      }
+    };
+    try {
+      const forgotten = watcher.forgetUnlisted();
+      // Last visit's entries come in as the database hydrates.
+      saved("automerge:gone", { by: "package-list", entry: "automerge:gone" });
+      saved(
+        "automerge:also-js",
+        { by: "package-list", entry: "automerge:also-js" },
+        { by: "js", url: "x", stack: "" }
+      );
+      saved("automerge:suggested", { by: "suggested" });
+      hydrate();
+      await forgotten;
+      expect(database.all().map((entry) => entry.key).sort()).toEqual(
+        ["automerge:also-js", "automerge:suggested", doc.url].sort()
+      );
+    } finally {
+      await done();
+    }
+  });
+
+  it("a site list that fails to read doesn't prune its saved packages", async () => {
+    stubFetchManifest({});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const watcher = new ModuleWatcher(
+      {} as unknown as Repo,
+      { system: "http://example.test/modules.json" },
+      () => {}
+    );
+    const database = new PackageDatabase();
+    watcher.database = database;
+    database.add({
+      ...at("automerge:saved#v"),
+      key: "automerge:saved",
+      plugins: [],
+      addedBy: { by: "package-list", entry: "automerge:saved" },
+    });
+    try {
+      await watcher.doneLoading;
+      await watcher.forgetUnlisted();
+      expect(database.get("automerge:saved")).toBeDefined();
+    } finally {
+      warn.mockRestore();
+      watcher.dispose();
+    }
+  });
+
+  it("a module url isn't added", async () => {
+    const manifestUrl = "http://example.test/modules.json";
+    const moduleUrl = dataModule(
+      "export const plugins = [{ type: 'patchwork:tool', id: 'demo' }]"
+    );
+    stubFetchManifest({ [manifestUrl]: { modules: [moduleUrl] } });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const loaded: string[] = [];
+    const watcher = new ModuleWatcher(
+      {} as unknown as Repo,
+      { system: manifestUrl },
+      (name) => loaded.push(name)
+    );
+    const database = new PackageDatabase();
+    watcher.database = database;
+    try {
+      await watcher.doneLoading;
+      expect(loaded).toEqual([moduleUrl]);
+      expect(database.all()).toEqual([]);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).toContain(moduleUrl);
+    } finally {
+      warn.mockRestore();
       watcher.dispose();
     }
   });

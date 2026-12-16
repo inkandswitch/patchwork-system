@@ -113,7 +113,7 @@ importers:
         version: link:../filesystem
       '@inkandswitch/patchwork-plugins':
         specifier: workspace:^
-        version: link:../plugins
+        version: link:../../packages/plugins
       '@inkandswitch/patchwork-providers':
         specifier: workspace:^
         version: link:../../packages/providers/core
@@ -173,9 +173,6 @@ importers:
       '@inkandswitch/patchwork-filesystem':
         specifier: workspace:^
         version: link:../filesystem
-      '@inkandswitch/patchwork-plugins':
-        specifier: workspace:^
-        version: link:../plugins
       '@inkandswitch/patchwork-providers':
         specifier: workspace:^
         version: link:../../packages/providers/core
@@ -188,6 +185,9 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 18.3.1
+      eventemitter3:
+        specifier: ^5.0.4
+        version: 5.0.4
       happy-dom:
         specifier: ^20.0.0
         version: 20.11.0
@@ -212,6 +212,9 @@ importers:
       debug:
         specifier: ^4.4.3
         version: 4.4.3
+      eventemitter3:
+        specifier: ^5.0.4
+        version: 5.0.4
       resolve.exports:
         specifier: ^2.0.3
         version: 2.0.3
@@ -228,6 +231,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
+      fake-indexeddb:
+        specifier: ^6.0.0
+        version: 6.2.9
       vitest:
         specifier: ^3.2.6
         version: 3.2.7(@types/debug@4.1.13)(@types/node@24.13.3)(@vitest/ui@3.2.7)(happy-dom@20.11.0)
@@ -261,9 +267,6 @@ importers:
       '@inkandswitch/patchwork-filesystem':
         specifier: workspace:^
         version: link:../filesystem
-      '@inkandswitch/patchwork-plugins':
-        specifier: workspace:^
-        version: link:../plugins
       '@inkandswitch/patchwork-providers':
         specifier: workspace:^
         version: link:../../packages/providers/core
@@ -292,37 +295,6 @@ importers:
       vite:
         specifier: ^7.3.5
         version: 7.3.6(@types/node@24.13.3)
-
-  core/plugins:
-    dependencies:
-      '@types/debug':
-        specifier: ^4.1.13
-        version: 4.1.13
-      '@types/node':
-        specifier: ^20.19.41
-        version: 20.19.43
-      debug:
-        specifier: ^4.4.3
-        version: 4.4.3
-      eventemitter3:
-        specifier: ^5.0.4
-        version: 5.0.4
-      resolve.exports:
-        specifier: ^2.0.3
-        version: 2.0.3
-    devDependencies:
-      '@automerge/automerge':
-        specifier: 3.5.0
-        version: 3.5.0
-      '@automerge/automerge-repo':
-        specifier: 3.0.0-rc.1
-        version: 3.0.0-rc.1
-      '@inkandswitch/patchwork-filesystem':
-        specifier: workspace:^
-        version: link:../filesystem
-      '@types/react':
-        specifier: 'catalog:'
-        version: 18.3.1
 
   packages/e2e:
     dependencies:
@@ -357,6 +329,46 @@ importers:
       vitest:
         specifier: ^3.2.6
         version: 3.2.7(@types/debug@4.1.13)(@types/node@24.13.3)(@vitest/ui@3.2.7)(happy-dom@20.11.0)
+
+  packages/plugins:
+    dependencies:
+      '@inkandswitch/patchwork-providers':
+        specifier: workspace:^
+        version: link:../providers/core
+      '@types/debug':
+        specifier: ^4.1.13
+        version: 4.1.13
+      '@types/node':
+        specifier: ^20.19.41
+        version: 20.19.43
+      debug:
+        specifier: ^4.4.3
+        version: 4.4.3
+      eventemitter3:
+        specifier: ^5.0.4
+        version: 5.0.4
+      resolve.exports:
+        specifier: ^2.0.3
+        version: 2.0.3
+    devDependencies:
+      '@automerge/automerge':
+        specifier: 3.5.0
+        version: 3.5.0
+      '@automerge/automerge-repo':
+        specifier: 3.0.0-rc.1
+        version: 3.0.0-rc.1
+      '@inkandswitch/patchwork-elements':
+        specifier: workspace:^
+        version: link:../../core/elements
+      '@inkandswitch/patchwork-filesystem':
+        specifier: workspace:^
+        version: link:../../core/filesystem
+      '@types/react':
+        specifier: 'catalog:'
+        version: 18.3.1
+      happy-dom:
+        specifier: ^20.0.0
+        version: 20.11.0
 
   packages/providers/core:
     devDependencies:
@@ -1476,6 +1488,10 @@ packages:
 
   extendable-error@0.1.7:
     resolution: {integrity: sha512-UOiS2in6/Q0FK0R0q6UY9vYpQ21mr/Qn1KOnte7vsACuNJf514WvCCUHSRCPcgjPT2bAhNIJdlE6bVap1GKmeg==}
+
+  fake-indexeddb@6.2.9:
+    resolution: {integrity: sha512-riYRHgdGy2MzV5yqahreP5RmPUFNSQqQvJo1NfJri+p3OjBE9x1wF4xx1Ibvr47AZEjHOsBUVSLl5ihaGkmEWg==}
+    engines: {node: '>=18'}
 
   fast-glob@3.3.3:
     resolution: {integrity: sha512-7MptL8U0cqcFdzIzwOTHoilX9x5BrNqye7Z/LuC7kCMRio1EMSyqRK3BEAUD7sXRq4iT4AzTVuZdhgQ2TCvYLg==}
@@ -2926,6 +2942,8 @@ snapshots:
   expect-type@1.4.0: {}
 
   extendable-error@0.1.7: {}
+
+  fake-indexeddb@6.2.9: {}
 
   fast-glob@3.3.3:
     dependencies:

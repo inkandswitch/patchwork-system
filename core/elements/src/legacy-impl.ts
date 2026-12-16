@@ -1,4 +1,6 @@
 import {
+  isValidAutomergeUrl,
+  parseAutomergeUrl,
   type AutomergeUrl,
   type DocHandle,
   type DocHandleChangePayload,
@@ -7,22 +9,44 @@ import {
 import {
   getSuggestedImportUrl,
   getType,
-  importPackage,
+  importPackageWithJson,
+  packages,
+  pluginRecords,
+  sourceOf,
+  trackPackagesInRepo,
+  type AddedBy,
   type HasPatchworkMetadata,
+  type ImportedPackage,
+  type PackageJsonAt,
+  type PackageTracker,
+  type PatchworkHive,
 } from "@inkandswitch/patchwork-filesystem";
-import {
-  getFallbackTool,
-  getRegistry,
-  isLoadablePlugin,
-  registerPlugins,
-  type LoadedTool,
-  type ToolDescription,
-  type ToolElement,
-} from "@inkandswitch/patchwork-plugins";
 import debug from "debug";
-import { MountedEvent, UnmountedEvent } from "./events.js";
+import {
+  findingCard,
+  invalidUrlCard,
+  missingTypeCard,
+  noToolCard,
+  notSharedCard,
+  toolFailedCard,
+  unavailableCard,
+  type Anything,
+  type Card,
+} from "./cards.js";
+import { contactCardText, gateOnAccess } from "./keyhive-access.js";
+import { MountedEvent, NoToolEvent, UnmountedEvent } from "./events.js";
 import { loadRetryDelay, resyncBeforeRetry } from "./load-retry.js";
 import { importSource, presentableImportUrl } from "./import-url.js";
+import { readClaims } from "./package-info.js";
+import {
+  defaultTool,
+  onToolsChange,
+  tool,
+  tools,
+  type ToolElement,
+  type ToolRender,
+  type ToolView,
+} from "./tools.js";
 import {
   dispatchFromNearestConnected,
   Serialized,
@@ -31,17 +55,118 @@ import {
 
 const log = debug("patchwork:elements:legacy");
 
+type Supports = { supportedDatatypes?: "*" | string[] };
+
+// Whether `view` is the one its id names, so a card that picks tools by id
+// lists each id once.
+const isNewest = (view: ToolView) => tool(view.id)?.package === view.package;
+
 /**
  * Whether `tool` takes `type` only through a `*`: a generic fallback like a
  * raw viewer, not a tool built for that datatype.
  */
 function isWildcardOnlyMatch(
-  tool: LoadedTool,
+  tool: Supports,
   type: string | undefined
 ): boolean {
   const datatypes = tool.supportedDatatypes;
-  const list = datatypes === "*" ? ["*"] : datatypes;
-  return list.includes("*") && (type === undefined || !list.includes(type));
+  const list = datatypes === "*" ? ["*"] : (datatypes ?? []);
+  return (
+    list.includes("*") &&
+    (type === undefined ||
+      !list.some(
+        (id) =>
+          typeof id === "string" && id.toLowerCase() === type.toLowerCase()
+      ))
+  );
+}
+
+/**
+ * A tool that opens anything, to offer for a look at a doc's insides: `raw`
+ * when there is one, else the first listed `*` tool.
+ */
+function anythingTool(): Anything | undefined {
+  const wildcards = tools().filter(
+    (t) => !t.unlisted && isWildcardOnlyMatch(t, undefined) && isNewest(t)
+  );
+  const tool = wildcards.find((t) => t.id === "raw") ?? wildcards[0];
+  return tool && { id: tool.id, name: tool.name };
+}
+
+/**
+ * The kind of tool `toolId` is (a frame, a sidebar), by its tags. One that
+ * isn't registered has no tags to go by, but an account that names it as its
+ * frame says it's a frame.
+ */
+function toolKinds(
+  toolId: string,
+  doc: HasPatchworkMetadata | undefined
+): string[] {
+  const tags = tool(toolId)?.tags;
+  if (tags?.length) return tags;
+  const frameToolId = (doc as { frameToolId?: unknown } | undefined)
+    ?.frameToolId;
+  const type = doc ? getType(doc) : undefined;
+  return type === "account" && frameToolId === toolId ? ["frame-tool"] : [];
+}
+
+/**
+ * The tools a reader could open the doc with instead of `except`. Of the kind
+ * `except` is, when there are any of those (another frame for a frame);
+ * otherwise the datatype's own first, then ones that open anything.
+ */
+function otherTools(
+  doc: HasPatchworkMetadata | undefined,
+  except: string
+): Anything[] {
+  const type = doc ? getType(doc) : undefined;
+  const kinds = toolKinds(except, doc);
+  let others = tools().filter(
+    (t) =>
+      !t.unlisted &&
+      !t.forTitleBar &&
+      t.id !== except.toLowerCase() &&
+      (isWildcardOnlyMatch(t, undefined) || (!!type && supports(t, type))) &&
+      isNewest(t)
+  );
+  const sameKind = others.filter((tool) =>
+    tool.tags?.some((tag) => kinds.includes(tag))
+  );
+  if (sameKind.length) others = sameKind;
+  others.sort(
+    (a, b) =>
+      Number(isWildcardOnlyMatch(a, type)) -
+      Number(isWildcardOnlyMatch(b, type))
+  );
+  return others.map((tool) => ({ id: tool.id, name: tool.name ?? tool.id }));
+}
+
+/** The types something here opens, to suggest when giving a doc a type. */
+function knownTypes(): { id: string; name?: string }[] {
+  const names = new Map<string, string | undefined>();
+  for (const tool of tools()) {
+    const supported = tool.supportedDatatypes;
+    if (!supported || supported === "*") continue;
+    for (const type of supported) if (type !== "*") names.set(type, undefined);
+  }
+  for (const datatype of packages.plugins("patchwork:datatype")) {
+    if (datatype.unlisted) continue;
+    names.set(datatype.id, datatype.name as string | undefined);
+  }
+  return [...names]
+    .map(([id, name]) => ({ id, name }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+// The repo says so when it can't parse a url: "Invalid AutomergeUrl: …" from
+// interpretAsDocumentId, "Invalid document URL: …" from parseAutomergeUrl.
+// We go by what the repo says rather than checking the url ourselves, so a
+// form the host's repo accepts is never turned away here.
+function isInvalidUrlError(error: unknown): boolean {
+  const message = (error as Error)?.message ?? String(error);
+  return /invalid (automergeurl|document url|documentid|document id)/i.test(
+    message
+  );
 }
 
 const State = {
@@ -59,7 +184,130 @@ type State = (typeof State)[keyof typeof State];
 const ATTRS = {
   docUrl: "doc-url",
   toolId: "tool-id",
+  packageUrl: "package-url",
 } as const;
+
+// A package's module, by the url it's imported from: one import shared by
+// every view. An `automerge:` one is pinned to heads, so what's behind it
+// can't change. A failed import is forgotten, so asking again tries again.
+const packageImports = new Map<string, Promise<ImportedPackage>>();
+
+function importPackageOnce(url: string): Promise<ImportedPackage> {
+  let load = packageImports.get(url);
+  if (!load) {
+    load = importPackageWithJson(url);
+    load.catch(() => packageImports.delete(url));
+    packageImports.set(url, load);
+  }
+  return load;
+}
+
+// The database entry for the package.json at `pkg.importUrl`.
+function entryOf(pkg: PackageJsonAt, plugins: unknown[], addedBy: AddedBy) {
+  return {
+    key: sourceOf(pkg.importUrl)!,
+    version: pkg.version,
+    importUrl: pkg.importUrl,
+    base: pkg.base,
+    packageJson: pkg.packageJson,
+    plugins: pluginRecords(plugins, pkg.packageJson, pkg.base),
+    addedBy,
+  };
+}
+
+// One pushwork sync is a burst of changes to a package's doc, so wait for its
+// heads to stop moving this long before importing the new version, as the
+// ModuleWatcher does.
+const PACKAGE_SETTLE_MS = 250;
+
+type PackageTool = {
+  /** The url the package was imported from, pinned to heads. */
+  pinned: string;
+  id: string;
+  render: ToolRender;
+};
+
+// A plugin as a package exports it, not yet through the database.
+type PackagePlugin = Supports & {
+  id?: string;
+  type?: string;
+  module?: unknown;
+  load?: () => Promise<unknown>;
+  import?: string;
+};
+
+const supports = (tool: Supports, type: string) => {
+  const supported = tool.supportedDatatypes;
+  return (
+    supported === "*" ||
+    (Array.isArray(supported) &&
+      supported.some(
+        (id) =>
+          typeof id === "string" && id.toLowerCase() === type.toLowerCase()
+      )) ||
+    !!supported?.includes("*")
+  );
+};
+
+/**
+ * The package imported, but no tool in it is the one asked for. `missing` is
+ * what it lacks, for the card to name: the `tool-id`, or a tool for the type.
+ */
+class MissingPackageToolError extends Error {
+  constructor(readonly missing: string) {
+    super(`it doesn't have ${missing}`);
+  }
+}
+
+/**
+ * The tool `toolId` names in the package at `pinned`, or with no `toolId`,
+ * the package's tool for `type` (one made for it ahead of one for anything).
+ * Taken from the package's own `plugins`, not the database.
+ */
+async function loadPackageTool(
+  pinned: string,
+  toolId: string | null,
+  type: string | undefined
+): Promise<PackageTool> {
+  const { plugins, package: pkg } = await importPackageOnce(pinned);
+  if (!plugins) throw new Error("it doesn't export any plugins");
+  // Its package goes in the database if nothing else put it there.
+  if (pkg && !packages.get(sourceOf(pinned)!)) {
+    packages.add(entryOf(pkg, plugins, { by: "package-url" }));
+  }
+  const tools = (plugins as PackagePlugin[]).filter(
+    (plugin) => plugin?.type === "patchwork:tool"
+  );
+  const tool = toolId
+    ? tools.find((t) => t.id?.toLowerCase() === toolId.toLowerCase())
+    : type
+      ? (tools.find(
+          (t) => supports(t, type) && !isWildcardOnlyMatch(t, type)
+        ) ?? tools.find((t) => supports(t, type)))
+      : undefined;
+  if (!tool?.id) {
+    throw new MissingPackageToolError(
+      toolId ?? `a tool for ${type ?? "a doc with no type"}`
+    );
+  }
+  // as the database loads a plugin
+  const render =
+    tool.module ??
+    (typeof tool.load === "function"
+      ? await tool.load()
+      : typeof tool.import === "string"
+        ? (await import(/* @vite-ignore */ tool.import)).default
+        : undefined);
+  if (typeof render !== "function") {
+    throw new Error(`its ${tool.id} tool has no render function`);
+  }
+  return { pinned, id: tool.id, render: render as ToolRender };
+}
+
+/** An `automerge:` url that doesn't name heads: one that can move on. */
+function isUnpinnedAutomergeUrl(url: string): url is AutomergeUrl {
+  return isValidAutomergeUrl(url) && !parseAutomergeUrl(url).heads;
+}
 
 export type LegacyImplParams = {
   /**
@@ -67,10 +315,18 @@ export type LegacyImplParams = {
    * draft, say) decides which document the tool gets.
    */
   repo: Repo;
+  /**
+   * The realm's repo, for reading package docs (a suggested package's, or
+   * `package-url`'s), which no remapper should have a say in. Defaults to
+   * `repo`.
+   */
+  baseRepo?: Repo;
+  hive?: PatchworkHive;
 };
 
 type HostElement = HTMLElement & {
   repo?: Repo;
+  hive?: PatchworkHive;
 };
 
 const ERROR_STYLE_ID = "patchwork-view-error-style";
@@ -117,48 +373,6 @@ function ensureErrorStyles() {
       border-color: color-mix(in oklch, var(--studio-danger-text, #c2415f), transparent 40%);
     }
     .pw-error__face[aria-expanded="true"] { transform: rotate(90deg); }
-
-    .pw-error--offer {
-      flex-direction: column;
-      gap: 0.9rem;
-      justify-content: center;
-    }
-    .pw-error__message {
-      margin: 0;
-      max-width: 34em;
-      text-align: center;
-      overflow-wrap: anywhere;
-      font-family: var(--studio-family, system-ui, sans-serif);
-      font-size: 0.85rem;
-      line-height: 1.5;
-      color: var(--studio-line, #1a1a1a);
-    }
-    .pw-error__actions {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-    }
-    /* Offer to run the package the document names. Deliberately quiet — it
-       executes third-party JavaScript, so it shouldn't read as the happy path. */
-    .pw-error__load {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.35em;
-      font-family: var(--studio-family, system-ui, sans-serif);
-      font-size: 0.8rem;
-      line-height: 1;
-      color: var(--studio-line, #1a1a1a);
-      background: var(--studio-fill, white);
-      border: 1px solid var(--studio-fill-offset-30, rgba(0, 0, 0, 0.12));
-      border-radius: var(--studio-radius-md, 8px);
-      padding: 0.5em 0.7em;
-      cursor: pointer;
-      transition: background 0.12s ease, border-color 0.12s ease;
-    }
-    .pw-error__load:hover {
-      background: var(--studio-fill-offset-10, rgba(0, 0, 0, 0.04));
-      border-color: var(--studio-fill-offset-30, rgba(0, 0, 0, 0.24));
-    }
 
     /* Flyout: a Popover-API callout (top layer, so it escapes any overflow
        clipping) positioned under the button in JS, with a caret + shadow. */
@@ -227,40 +441,76 @@ function ensureErrorStyles() {
  * into an inner `.patchwork-view-content`, the only thing a re-render wipes, so
  * the host keeps its identity and events, with room beside the content for
  * things a re-render mustn't trample.
+ *
+ * When it can't show the doc, it says why in a card (see `cards.ts`) in place
+ * of the tool: still finding it, couldn't get it, not shared, a broken link,
+ * no type, no tool for the type, or a tool that didn't load. Only a tool that
+ * throws while rendering gets the bare `:(`, with its error under it.
  */
 export class LegacyImpl {
   #element: HostElement;
   #content: HostElement;
   #repo: Repo;
+  #baseRepo: Repo;
+  #hive: PatchworkHive | undefined;
   // Set on disconnect. The host makes a fresh impl for each connection, so a
   // disposed impl never mounts again, whatever async work is still in flight.
   #disposed = false;
   #docUrl: AutomergeUrl | null = null;
   #toolId: string | null = null;
+  // The package the tool comes from, in place of the database: its tool for
+  // `tool-id`, or for the doc's type.
+  #packageUrl: string | null = null;
+  // That tool, once loaded for this mount.
+  #packageTool: PackageTool | null = null;
+  // Finds a package doc's latest heads, and says when they may have moved.
+  #packages: PackageTracker;
+  // A tool the reader picked from a card to open the doc with: one that opens
+  // anything, or another when the asked-for one didn't load. Wins over
+  // `tool-id`. Kept across restarts, dropped when the doc's type, the doc, or
+  // the asked-for tool changes.
+  #peekToolId: string | null = null;
   #handle: DocHandle<HasPatchworkMetadata> | null = null;
-  #tool: LoadedTool | null = null;
+  #tool: ToolView | null = null;
+  // The id the mount events gave the mounted tool.
+  #mountedToolId: string | null = null;
   #state: State = State.none;
   #requestedToolImports = new Set<string>();
+  // Why the last import of a suggested package didn't bring a tool, by url.
+  #importFailures = new Map<string, string>();
+  // A tool whose code failed to load, and why; its card offers to try again.
+  #toolLoadError: { id: string; message: string; missing?: string } | null =
+    null;
+  // The tool the reader just asked to try again. If that load fails too, a
+  // fresh import won't fix it (the browser holds on to the failed module), so
+  // the page reloads instead.
+  #retryingToolId: string | null = null;
   #initEpoch = 0;
   #capturedParent: Element | null = null;
-  #fallbackId: string | undefined;
+  #fallback: ToolView | undefined;
   #teardowns = new Teardowns();
   #teardown = new Serialized(() => this.#runTeardown());
-  // `unable` because the doc failed to load; the timer retries.
+  // `unable` because the identity has no access yet; a grant mounts the view.
+  #unableNoAccess = false;
+  // `unable` because the doc failed to load; a keyhive op or the timer retries.
   #loadFailed = false;
   #retryingLoad = false;
   #pendingRetryEpoch: number | null = null;
   #retryAttempt = 0;
   #retryTimer: ReturnType<typeof setTimeout> | null = null;
-  #toast: HTMLElement | null = null;
-  #toastTimer: ReturnType<typeof setTimeout> | null = null;
-  #toastPositioned = false;
-  #toastEscape: ((event: KeyboardEvent) => void) | null = null;
   #errorReposition: (() => void) | null = null;
+  // The card on screen, and what it was drawn from, so a render that would
+  // draw the same one leaves it be (and its fade-in doesn't replay).
+  #card: Card | null = null;
+  #cardKey: string | null = null;
 
   constructor(element: HTMLElement, params: LegacyImplParams) {
     this.#element = element as HostElement;
     this.#repo = params.repo;
+    this.#baseRepo = params.baseRepo ?? params.repo;
+    this.#hive = params.hive;
+    this.#element.hive = params.hive;
+    this.#packages = trackPackagesInRepo(this.#baseRepo);
 
     // Fills the host, so tools that measure their root element see the host's
     // box.
@@ -268,6 +518,7 @@ export class LegacyImpl {
     this.#content.className = "patchwork-view-content";
     this.#content.style.width = "100%";
     this.#content.style.height = "100%";
+    this.#content.hive = params.hive;
   }
 
   connectedCallback(): void {
@@ -277,6 +528,7 @@ export class LegacyImpl {
       ATTRS.docUrl
     ) as AutomergeUrl | null;
     this.#toolId = this.#element.getAttribute(ATTRS.toolId);
+    this.#packageUrl = this.#element.getAttribute(ATTRS.packageUrl);
     void this.#init();
   }
 
@@ -298,18 +550,36 @@ export class LegacyImpl {
     if (old === val) return;
     if (name === ATTRS.toolId) {
       this.#toolId = val;
+      this.#peekToolId = null;
+      void this.#restart();
+    }
+    if (name === ATTRS.packageUrl) {
+      this.#packageUrl = val;
+      this.#peekToolId = null;
       void this.#restart();
     }
     if (name === ATTRS.docUrl) {
       this.#docUrl = val as AutomergeUrl;
+      this.#peekToolId = null;
+      this.#importFailures.clear();
       void this.#restart();
     }
   }
 
+  // A new type means a new tool, if there's one for it: a doc given a type
+  // (from its card, or in the raw view) opens with that type's tool.
   #onDocChange = (payload: DocHandleChangePayload<HasPatchworkMetadata>) => {
     const { before, after } = payload.patchInfo;
-    if (getType(before) != getType(after)) void this.#restart();
+    if (getType(before) != getType(after)) {
+      this.#peekToolId = null;
+      void this.#restart();
+    }
   };
+
+  /** The tool asked for: picked from a card, or by `tool-id`. */
+  #chosenToolId(): string | null {
+    return (this.#peekToolId || this.#toolId)?.toLowerCase() ?? null;
+  }
 
   // Every remount goes through `#init`, which a disposed impl refuses, so one
   // disconnected mid-teardown stays down.
@@ -319,7 +589,6 @@ export class LegacyImpl {
   }
 
   #init = async () => {
-    const toolRegistry = getRegistry<ToolDescription>("patchwork:tool");
     if (this.#disposed) return;
     if (this.#state != State.none) return;
     if (!this.#docUrl) return;
@@ -327,57 +596,85 @@ export class LegacyImpl {
     const epoch = ++this.#initEpoch;
     this.#state = State.initializing;
 
-    const removeAddedListener = toolRegistry.on(
-      "registered",
-      async (addedTool) => {
-        const toolId = addedTool.id;
-        const isChosenTool = toolId == this.#toolId;
-        // getFallbackTool scans the whole registry: calling it on every
-        // registration is O(N²) across a load burst.
-        if (this.#handle && this.#couldChangeFallback(addedTool)) {
-          const doc = this.#handle.doc();
-          this.#fallbackId = doc ? getFallbackTool(doc)?.id : undefined;
+    const hasAccess = await gateOnAccess(
+      this.#hive,
+      this.#docUrl,
+      this.#teardowns,
+      (granted) => this.#onAccessChange(granted)
+    );
+    if (epoch !== this.#initEpoch) return;
+    if (!hasAccess) {
+      this.#state = State.unable;
+      this.#unableNoAccess = true;
+      const contactCard = await contactCardText(this.#hive);
+      if (epoch !== this.#initEpoch) return;
+      this.#showCard("not-shared", () => notSharedCard({ contactCard }));
+      return;
+    }
+
+    const removeToolsListener = onToolsChange(async (event, view) => {
+      // the database has no say over a package's tool
+      if (this.#packageUrl && !this.#peekToolId) return;
+      const toolId = view.id;
+      if (event === "registered") {
+        // defaultTool scans every tool: calling it on every registration is
+        // O(N²) across a load burst.
+        if (this.#handle && this.#couldChangeFallback(view)) {
+          this.#fallback = defaultTool(this.#handle.doc());
         }
-        const isFallbackTool = toolId == this.#fallbackId;
+      }
+      // Another package's tool with the same id isn't the one this view
+      // mounts, so it mustn't load or remount anything here.
+      const isChosenTool =
+        toolId == this.#chosenToolId() &&
+        this.#isPackageOf(
+          event === "removed" ? (this.#tool ?? undefined) : tool(toolId),
+          view
+        );
+      const isFallbackTool =
+        toolId == this.#fallback?.id && this.#isPackageOf(this.#fallback, view);
+      if (event === "registered") {
         if (isChosenTool || isFallbackTool) {
-          if (isLoadablePlugin(addedTool)) {
-            toolRegistry.load(addedTool.id);
+          this.#watchLoad(toolId, packages.load(view));
+        } else if (
+          this.#state === State.unable &&
+          this.#handle &&
+          isWildcardOnlyMatch(view, undefined)
+        ) {
+          // a card that could offer a look with it now
+          this.#queueRender();
+        }
+        return;
+      }
+      if (isChosenTool || isFallbackTool) {
+        if (this.#state == "unable" || this.#state == "initializing") {
+          this.#queueRender();
+        }
+        if (
+          ((this.#state == "error" || this.#state == "rendered") &&
+            isChosenTool) ||
+          (this.#state == "fallback" && isFallbackTool)
+        ) {
+          // a new version of its package
+          if (view.package !== this.#tool?.package) {
+            await this.#restart();
+          }
+
+          if (event == "removed") {
+            await this.#restart();
           }
         }
       }
-    );
-
-    const removeLoadedListener = toolRegistry.on(
-      "loaded",
-      async (loadedTool) => {
-        const toolId = loadedTool.id;
-        const isChosenTool = toolId == this.#toolId;
-        const isFallbackTool = toolId == this.#fallbackId;
-        if (isChosenTool || isFallbackTool) {
-          if (this.#state == "unable" || this.#state == "initializing") {
-            this.#queueRender();
-          }
-          if (
-            ((this.#state == "error" || this.#state == "rendered") &&
-              isChosenTool) ||
-            (this.#state == "fallback" && isFallbackTool)
-          ) {
-            if (loadedTool.importUrl !== this.#tool?.importUrl) {
-              await this.#restart();
-            }
-          }
-        }
-      }
-    );
-
-    this.#teardowns.add(() => {
-      removeAddedListener();
-      removeLoadedListener();
     });
+    this.#teardowns.add(removeToolsListener);
 
     const repo = this.#repo;
     this.#element.repo = repo;
     this.#content.repo = repo;
+
+    if (this.#packageUrl) this.#watchPackage(this.#packageUrl, epoch);
+
+    this.#showCard("finding", () => findingCard("finding this doc…"), false);
 
     let handle: DocHandle<HasPatchworkMetadata>;
     try {
@@ -385,13 +682,28 @@ export class LegacyImpl {
     } catch (err) {
       if (epoch !== this.#initEpoch) return;
       // Callers void `#init`'s promise, so a rethrow would only wedge `#state`
-      // in `initializing`. Usually the doc just hasn't synced yet, and the
-      // timer retries.
+      // in `initializing`.
       console.error(`failed to load ${this.#docUrl}`, err);
       this.#state = State.unable;
+      // A url the repo can't even parse won't turn up however long we wait.
+      if (isInvalidUrlError(err)) {
+        const url = this.#docUrl;
+        this.#showCard("invalid-url", () => invalidUrlCard({ url }));
+        return;
+      }
+      // Usually the doc just hasn't synced yet, and a keyhive op, the timer
+      // or the sync server coming back retries.
       this.#loadFailed = true;
-      const e = err as Error;
-      this.#displayError(e?.message ?? String(err), e?.stack, err);
+      this.#showCard("unavailable", () =>
+        unavailableCard({
+          repo: this.#repo,
+          onReconnect: () => {
+            if (!this.#loadFailed) return;
+            this.#retryAttempt = 0;
+            void this.#retryLoad();
+          },
+        })
+      );
       this.#scheduleRetry();
       return;
     }
@@ -407,8 +719,9 @@ export class LegacyImpl {
     this.#queueRender();
   }
 
-  // Leaves the error up while it runs: a teardown would blank the view and fade
-  // the error back in on every retry. Retries asked for during one collapse into a single follow-up.
+  // Leaves the card up while it runs: a teardown would blank the view and fade
+  // the card back in on every keyhive op, and they come far faster than the
+  // fade. Retries asked for during one collapse into a single follow-up.
   async #retryLoad(): Promise<void> {
     if (!this.#docUrl) return;
     if (this.#retryingLoad) {
@@ -461,15 +774,42 @@ export class LegacyImpl {
     this.#retryTimer = null;
   }
 
+  // Access to the doc changed. A grant mounts a view that had none, a
+  // revocation unmounts a mounted one, and either retries a failed load
+  // (access is checked on every keyhive op, the same ops that sync the doc).
+  #onAccessChange(hasAccess: boolean): void {
+    if (this.#loadFailed) {
+      if (!hasAccess) {
+        void this.#restart();
+        return;
+      }
+      // a fresh op starts the back-off again
+      this.#retryAttempt = 0;
+      void this.#retryLoad();
+      return;
+    }
+    const granted =
+      hasAccess && this.#state === State.unable && this.#unableNoAccess;
+    const revoked =
+      !hasAccess &&
+      (this.#state === State.rendered || this.#state === State.fallback);
+    if (granted || revoked) void this.#restart();
+  }
+
+  // By key, so a new version of the same package still counts.
+  #isPackageOf(mounted: ToolView | undefined, view: ToolView): boolean {
+    return mounted?.package.key === view.package.key;
+  }
+
   // Only when there's no fallback yet, or the new tool supports the doc's type
   // (a specific match sorts ahead of a wildcard).
-  #couldChangeFallback(added: ToolDescription): boolean {
-    if (!this.#fallbackId) return true;
+  #couldChangeFallback(added: ToolView): boolean {
+    if (!this.#fallback) return true;
     const supported = added.supportedDatatypes;
     if (!supported) return false;
     if (supported === "*" || supported.includes("*")) return true;
     const type = this.#handle ? getType(this.#handle.doc() ?? {}) : undefined;
-    return type != null && supported.includes(type);
+    return type != null && supports(added, type);
   }
 
   async #runTeardown(): Promise<void> {
@@ -480,21 +820,24 @@ export class LegacyImpl {
     const wasMounted =
       this.#state == State.rendered || this.#state == State.fallback;
     const mountedUrl = this.#handle?.url;
-    const mountedToolId = this.#tool?.id;
+    const mountedToolId = this.#mountedToolId;
 
     this.#initEpoch++;
     this.#pendingRetryEpoch = null;
     await this.#teardowns.run();
 
-    this.#dismissToast(true);
-    this.#removeErrorListeners();
+    this.#unableNoAccess = false;
     this.#loadFailed = false;
     this.#cancelRetry();
     this.#retryAttempt = 0;
     this.#handle = null;
     this.#tool = null;
+    this.#mountedToolId = null;
+    this.#packageTool = null;
+    this.#toolLoadError = null;
+    this.#retryingToolId = null;
     this.#requestedToolImports.clear();
-    this.#content.textContent = "";
+    this.#resetDisplay();
     this.#state = State.none;
 
     if (wasMounted && mountedUrl && mountedToolId) {
@@ -518,7 +861,7 @@ export class LegacyImpl {
 
   // A render mustn't land during a teardown: the tool's cleanup would join a
   // set the teardown already drained, and never run. The epoch bumps first
-  // thing, but registry listeners can queue a render (with the new epoch)
+  // thing, but tool listeners can queue a render (with the new epoch)
   // until their own cleanup runs, hence the in-flight check.
   #mayRender(epoch: number): boolean {
     return (
@@ -533,110 +876,148 @@ export class LegacyImpl {
       return;
     }
 
-    this.#resetDisplay();
-
-    // a sub-handle's path may not exist (yet): then there's no fallback
-    const doc = this.#handle.doc();
-    const fallbackTool = doc ? getFallbackTool(doc) : undefined;
-    this.#fallbackId = fallbackTool?.id;
-    const fallingBack = !this.#toolId;
-    const toolId = this.#toolId || this.#fallbackId;
-
-    const mountingWildcardStopgap =
-      fallingBack &&
-      !!fallbackTool &&
-      isWildcardOnlyMatch(fallbackTool, getType(doc ?? {}));
-
-    if (fallingBack) {
-      console.warn(`falling back to default tool for ${this.#docUrl}`);
-      // A wildcard stopgap is a raw viewer, not this datatype's editor. If the
-      // doc names a package that brings the real one, offer it rather than show
-      // raw JSON that'd be swapped out once the import lands. Parking in
-      // `unable` lets the registry listeners re-render then.
-      if (mountingWildcardStopgap) {
-        const suggestion = this.#suggestedImport();
-        if (suggestion) {
-          this.#state = State.unable;
-          // In flight: the progress toast is already up.
-          if (!suggestion.loading) {
-            this.#showToast(
-              "This document suggests a package",
-              suggestion.url,
-              () => this.#loadSuggestedImport(suggestion.url)
-            );
-          }
-          return;
-        }
-      }
-    }
-
-    if (!toolId) {
-      this.#state = "unable";
-      // Nothing is registered for this datatype. Offer the doc's suggested
-      // import, if any; the registry listeners re-render once it registers.
-      const suggestion = this.#suggestedImport();
-      if (suggestion) {
-        if (suggestion.loading) this.#displayLoading("");
-        else this.#displaySuggestion(suggestion.url);
-        return;
-      }
-      const hasPatchworkMetadata = doc && "@patchwork" in doc;
-      if (!hasPatchworkMetadata) {
-        console.warn(`Document ${this.#docUrl} is missing @patchwork metadata`);
-        this.#displayError(
-          `This document is missing @patchwork metadata and cannot be opened.`
-        );
-      } else {
-        console.warn(`no tool for ${this.#docUrl}`);
-        this.#displayError(`I couldn't find a tool to open ${this.#docUrl}.`);
-      }
+    if (this.#packageUrl && !this.#peekToolId) {
+      this.#renderPackageTool(this.#packageUrl);
       return;
     }
 
-    this.#tool = getRegistry<LoadedTool>("patchwork:tool").get(toolId) ?? null;
+    // a sub-handle's path may not exist (yet): then there's no doc
+    const doc = this.#handle.doc();
+    const type = getType(doc ?? {});
+    const fallbackTool = defaultTool(doc);
+    this.#fallback = fallbackTool;
+    const chosen = this.#chosenToolId();
+    const fallingBack = !chosen;
+    let toolId = chosen;
+
+    if (!toolId) {
+      // Nothing says what this doc is, so nothing can say how to open it.
+      if (!type) {
+        console.warn(`${this.#docUrl} has no @patchwork type`);
+        this.#state = State.unable;
+        this.#showMissingType(doc);
+        return;
+      }
+      // A tool that opens anything (raw, an inspector) isn't this datatype's
+      // tool: offer it rather than open the doc's insides unasked.
+      if (!fallbackTool || isWildcardOnlyMatch(fallbackTool, type)) {
+        console.warn(`no tool for ${this.#docUrl}`);
+        this.#state = State.unable;
+        this.#showNoTool(type, fallbackTool);
+        return;
+      }
+      console.warn(`falling back to default tool for ${this.#docUrl}`);
+      toolId = fallbackTool.id;
+    }
+
+    this.#tool = (chosen ? tool(chosen) : fallbackTool) ?? null;
 
     if (!this.#tool) {
-      this.#state = "unable";
-      const suggestion = this.#suggestedImport();
-      if (!suggestion) {
-        this.#displayError(`I couldn't find the tool with id ${toolId}.`);
-      } else if (suggestion.loading) {
-        this.#displayLoading(toolId);
-      } else {
-        this.#displaySuggestion(suggestion.url);
-      }
+      this.#state = State.unable;
+      this.#showNoTool(type ?? "doc with no type", undefined, toolId);
       return;
     }
 
     if (!this.#tool.module) {
-      const toolRegistry = getRegistry("patchwork:tool");
-      toolRegistry.load(this.#tool.id);
-      if (toolRegistry.isLoading(this.#tool.id)) {
-        this.#state = "unable";
-        log(`loading ${toolId}`);
-        this.#displayLoading(toolId);
-      } else {
-        this.#state = "unable";
-        this.#displayError(`I couldn't load the tool with id ${toolId}.`);
-      }
+      this.#state = State.unable;
+      this.#loadTool(this.#tool);
       return;
     }
 
+    this.#mountTool(toolId, this.#tool.module, fallingBack);
+  }
+
+  // The package's tool, once it's in; until then a loading dot, or a card
+  // saying why it didn't load.
+  #renderPackageTool(url: string): void {
+    const loaded = this.#packageTool;
+    if (loaded) {
+      this.#mountTool(loaded.id, loaded.render, false);
+      return;
+    }
+    this.#state = State.unable;
+    const epoch = this.#initEpoch;
+    const toolId = this.#toolId;
+    const type = this.#handle ? getType(this.#handle.doc() ?? {}) : undefined;
+    const load = this.#loadCode(
+      url,
+      toolId ?? "this doc's tool",
+      async () => loadPackageTool(await this.#pinPackageUrl(url), toolId, type),
+      true
+    );
+    load?.then(
+      (tool) => {
+        if (this.#disposed || epoch !== this.#initEpoch) return;
+        this.#packageTool = tool;
+        if (this.#state === State.unable) this.#queueRender();
+      },
+      () => {}
+    );
+  }
+
+  /**
+   * The url to import the package from: an `automerge:` url without heads at
+   * its latest ones, so a view keeps the version it mounted until it moves on.
+   */
+  async #pinPackageUrl(url: string): Promise<string> {
+    if (isUnpinnedAutomergeUrl(url)) return this.#packages.findLatest(url);
+    if (isValidAutomergeUrl(url)) return url;
+    return new URL(url, document.baseURI).href;
+  }
+
+  // An `automerge:` package without heads follows the doc: new heads mount the
+  // tool from the new version. One with heads, or an http(s) one, stays put.
+  #watchPackage(url: string, epoch: number): void {
+    if (!isUnpinnedAutomergeUrl(url)) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unwatch = this.#packages.watch(url, () => {
+      clearTimeout(timer);
+      timer = setTimeout(
+        () => void this.#updatePackage(url, epoch),
+        PACKAGE_SETTLE_MS
+      );
+    });
+    this.#teardowns.add(() => {
+      unwatch();
+      clearTimeout(timer);
+    });
+  }
+
+  // Loads the new version before taking the old one down, so the swap is
+  // quick, and leaves the old one up if the new one doesn't load.
+  async #updatePackage(url: AutomergeUrl, epoch: number): Promise<void> {
+    if (epoch !== this.#initEpoch || this.#disposed || this.#peekToolId) return;
+    const current = this.#packageTool;
+    if (!current) {
+      if (this.#handle) void this.#restart();
+      return;
+    }
+    try {
+      const pinned = await this.#packages.findLatest(url);
+      if (pinned === current.pinned || epoch !== this.#initEpoch) return;
+      const type = this.#handle ? getType(this.#handle.doc() ?? {}) : undefined;
+      await loadPackageTool(pinned, this.#toolId, type);
+    } catch (error) {
+      console.warn(`couldn't load the new version of ${url}`, error);
+      return;
+    }
+    if (epoch !== this.#initEpoch || this.#disposed || this.#peekToolId) return;
+    void this.#restart();
+  }
+
+  #mountTool(toolId: string, render: ToolRender, fallingBack: boolean): void {
+    if (!this.#docUrl || !this.#handle) return;
+    this.#resetDisplay();
     try {
       // `#init` set the content's `repo` before `#queueRender`, so it is a
       // `ToolElement`.
-      const cleanup = this.#tool.module(
-        this.#handle,
-        this.#content as ToolElement
-      );
+      const cleanup = render(this.#handle, this.#content as ToolElement);
       if (typeof cleanup === "function") {
         this.#teardowns.add(cleanup);
       } else {
         console.warn(`return a cleanup function from ${toolId}`);
       }
-      // A stopgap only gets this far when the doc suggests nothing, so no
-      // offer goes with the toast.
-      this.#dismissToast();
+      this.#mountedToolId = toolId;
       this.#state = fallingBack ? "fallback" : "rendered";
       this.#element.dispatchEvent(
         new MountedEvent({ url: this.#docUrl, toolId })
@@ -649,45 +1030,143 @@ export class LegacyImpl {
     }
   }
 
-  #displayLoading = (_toolId: string) => {
-    const div = document.createElement("div");
-    div.className = "pw-loading";
-    div.style.display = "flex";
-    div.style.alignItems = "center";
-    div.style.justifyContent = "center";
-    div.style.height = "100%";
-    div.style.opacity = "0";
-    div.style.transition = "opacity 0.8s ease-in";
-    div.innerHTML = /* html */ `
-      <style>
-        @keyframes pw-loading-pulse {
-          0%, 100% { opacity: 0; transform: scale(0); }
-          50% { opacity: 1; transform: scale(1); }
-        }
-      </style>
-      <div style="
-        width: 10px;
-        height: 10px;
-        border-radius: 50%;
-        background: #888;
-        animation: pw-loading-pulse 2s ease-in-out infinite;
-      "></div>
-    `;
-    this.#content.append(div);
-    const timer = setTimeout(() => {
-      div.style.opacity = "1";
-    }, 2000);
-    this.#teardowns.add(() => clearTimeout(timer));
-  };
+  // Loads a tool's code, behind a loading dot; when it fails, a card says
+  // so, where the view would otherwise sit on the dot for good.
+  #loadTool(tool: ToolView): void {
+    this.#loadCode(tool.id, tool.name ?? tool.id, () => packages.load(tool));
+  }
+
+  // The loading dot and the load, or the card for a load of `id` that failed.
+  // `inPackage` when `id` is a `package-url`, so the card blames the package.
+  #loadCode<T>(
+    id: string,
+    name: string,
+    load: () => Promise<T>,
+    inPackage = false
+  ): Promise<T> | undefined {
+    const failed = this.#toolLoadError;
+    if (failed?.id === id) {
+      this.#showCard(`tool-failed:${id}:${failed.message}`, () =>
+        toolFailedCard({
+          name,
+          error: failed.message,
+          inPackage,
+          missingFromPackage: failed.missing,
+          onRetry: () => {
+            // the failed load was forgotten, so this asks again
+            this.#toolLoadError = null;
+            this.#retryingToolId = id;
+            if (this.#state === State.unable) this.#queueRender();
+          },
+          tools: () =>
+            otherTools(this.#handle?.doc(), this.#chosenToolId() ?? id),
+          onOpenWith: (id) => this.#peek(id),
+        })
+      );
+      return undefined;
+    }
+    log(`loading ${id}`);
+    this.#showCard(`loading:${id}`, () => findingCard(), false);
+    const retrying = this.#retryingToolId === id;
+    this.#retryingToolId = null;
+    const loading = load();
+    this.#watchLoad(id, loading, retrying);
+    return loading;
+  }
+
+  // A load of the chosen or fallback tool that fails puts its card up; one
+  // that works is the "loaded" listener's to mount.
+  // One the reader asked to try again that fails again reloads the page.
+  #watchLoad(id: string, load: Promise<unknown>, retrying = false): void {
+    const epoch = this.#initEpoch;
+    load.catch((error) => {
+      if (this.#disposed || epoch !== this.#initEpoch) return;
+      if (retrying) {
+        location.reload();
+        return;
+      }
+      const message = error instanceof Error ? error.message : String(error);
+      const missing =
+        error instanceof MissingPackageToolError ? error.missing : undefined;
+      this.#toolLoadError = { id, message, missing };
+      if (this.#state === State.unable) this.#queueRender();
+    });
+  }
+
+  #showMissingType(doc: HasPatchworkMetadata | undefined): void {
+    const handle = this.#handle!;
+    const hasMetadata = !!doc && "@patchwork" in doc;
+    const anything = anythingTool();
+    this.#showCard(`missing-type:${hasMetadata}:${anything?.id ?? ""}`, () =>
+      missingTypeCard({
+        hasMetadata,
+        anything,
+        onPeek: (id) => this.#peek(id),
+        knownTypes: knownTypes(),
+        // the change listener sees the new type and opens it with its tool
+        onSetType: (type) =>
+          handle.change((d) => {
+            const meta = (d as Partial<HasPatchworkMetadata>)["@patchwork"];
+            if (meta && typeof meta === "object") meta.type = type;
+            else d["@patchwork"] = { type };
+          }),
+      })
+    );
+  }
+
+  #showNoTool(
+    type: string,
+    fallbackTool: ToolView | undefined,
+    missingToolId?: string
+  ): void {
+    const suggestion = this.#suggestedImport();
+    const anything =
+      !missingToolId && fallbackTool && isWildcardOnlyMatch(fallbackTool, type)
+        ? { id: fallbackTool.id, name: fallbackTool.name }
+        : undefined;
+    this.#showCard(
+      JSON.stringify(["no-tool", type, missingToolId, suggestion, anything]),
+      () =>
+        noToolCard({
+          type,
+          missingToolId,
+          suggestion,
+          anything,
+          onLoad: (url) => this.#loadSuggestedImport(url),
+          onPeek: (id) => this.#peek(id),
+          tools: () => otherTools(this.#handle?.doc(), missingToolId!),
+          repo: this.#baseRepo,
+          readClaims,
+        })
+    );
+  }
+
+  // Opens the doc with a tool the reader picked from a card.
+  #peek(toolId: string): void {
+    this.#peekToolId = toolId;
+    if (this.#state === State.unable) this.#queueRender();
+  }
+
+  /**
+   * Puts a card up in place of the tool, unless the same one is up already.
+   * `settled` says the view has given up on mounting a tool for now, which it
+   * tells whoever's waiting with a `patchwork:no-tool`; a loading dot hasn't.
+   */
+  #showCard(key: string, build: () => Card, settled = true): void {
+    if (this.#cardKey === key && this.#card?.element.isConnected) return;
+    this.#resetDisplay();
+    const card = build();
+    this.#card = card;
+    this.#cardKey = key;
+    this.#content.append(card.element);
+    if (settled && this.#docUrl) {
+      this.#element.dispatchEvent(new NoToolEvent({ url: this.#docUrl }));
+    }
+  }
 
   // A lone `:(` that fades in; clicking it pops the full error under it.
   // `original` is logged again on open, so it's easy to grab from the console.
-  #displayError = (
-    summary: string,
-    detail?: string,
-    original?: unknown,
-    action?: { label: string; run: () => void }
-  ) => {
+  #displayError = (summary: string, detail?: string, original?: unknown) => {
     ensureErrorStyles();
 
     // Stacks usually start with the message already.
@@ -779,28 +1258,7 @@ export class LegacyImpl {
     window.addEventListener("resize", reposition);
     this.#errorReposition = reposition;
 
-    const actions = document.createElement("div");
-    actions.className = "pw-error__actions";
-    actions.append(face, flyout);
-
-    if (action) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "pw-error__load";
-      button.textContent = `⚡ ${action.label}`;
-      button.addEventListener("click", action.run);
-      actions.append(button);
-
-      // An unexplained button is worse than no button, so the summary reads out
-      // in the open here rather than hiding behind the `:(`.
-      const message = document.createElement("p");
-      message.className = "pw-error__message";
-      message.textContent = summary;
-      wrap.classList.add("pw-error--offer");
-      wrap.append(message);
-    }
-
-    wrap.append(actions);
+    wrap.append(face, flyout);
     this.#content.append(wrap);
     requestAnimationFrame(() => {
       wrap.style.opacity = "1";
@@ -816,39 +1274,29 @@ export class LegacyImpl {
   }
 
   /**
-   * The module the doc suggests importing (as {@link presentableImportUrl}
-   * makes it), unless it's been refused. `loading` means it was accepted and
-   * is in flight: show a spinner, not the offer.
+   * The package the doc suggests (as {@link presentableImportUrl} makes its
+   * url), with how loading it stands: `loading` means it was accepted and is
+   * in flight, `failed` why the last try didn't bring a tool.
    */
-  #suggestedImport(): { url: string; loading: boolean } | null {
-    if (!this.#docUrl || !this.#handle) return null;
+  #suggestedImport():
+    { url: string; loading: boolean; failed?: string } | undefined {
+    if (!this.#docUrl || !this.#handle) return undefined;
     const url = presentableImportUrl(
       getSuggestedImportUrl(this.#handle.doc() ?? {})
     );
-    if (!url) return null;
-    return { url, loading: this.#requestedToolImports.has(url) };
-  }
-
-  /**
-   * Offer to run the package the doc names. Never on our own: it's arbitrary
-   * JavaScript named by the document, so it takes a click, then a confirm
-   * naming the URL.
-   */
-  #displaySuggestion(url: string): void {
-    this.#displayError(
-      `No tool was found for this document, but it suggests a package at ${url}.`,
-      undefined,
-      undefined,
-      {
-        label: "Load suggested package",
-        run: () => this.#loadSuggestedImport(url),
-      }
-    );
+    if (!url) return undefined;
+    return {
+      url,
+      loading: this.#requestedToolImports.has(url),
+      failed: this.#importFailures.get(url),
+    };
   }
 
   /**
    * Confirm, then import, in this element's own realm, so a view inside an
-   * iframe (which an event couldn't bubble out of) still gets its tool.
+   * iframe (which an event couldn't bubble out of) still gets its tool. Never
+   * on our own: it's arbitrary JavaScript named by the document, so it takes
+   * a click, then a confirm naming the URL.
    */
   #loadSuggestedImport(url: string): void {
     const ok = window.confirm(
@@ -859,173 +1307,10 @@ export class LegacyImpl {
     );
     if (!ok) return;
     this.#requestedToolImports.add(url);
-    this.#dismissToast(true);
-    this.#showToast("Loading tool", url);
+    this.#importFailures.delete(url);
+    // the card again, with its button saying it's on its way
     if (this.#state === State.unable) this.#queueRender();
     void this.#importSuggestedModule(url);
-  }
-
-  /**
-   * A small o-message-style toast over the view. It goes on the host, never
-   * `#content`, which a tool's re-render wipes.
-   */
-  #showToast(title: string, body: string, action?: () => void): void {
-    this.#dismissToast(true);
-
-    // Give the absolutely-positioned toast a containing block without
-    // clobbering an inline position the host author may have set.
-    if (getComputedStyle(this.#element).position === "static") {
-      this.#element.style.position = "relative";
-      this.#toastPositioned = true;
-    }
-
-    const toast = document.createElement("div");
-    toast.setAttribute("role", "status");
-    Object.assign(toast.style, {
-      position: "absolute",
-      top: "16px",
-      left: "50%",
-      transform: "translateX(-50%)",
-      zIndex: "2147483000",
-      maxWidth: "min(360px, calc(100% - 32px))",
-      boxSizing: "border-box",
-      display: "flex",
-      gap: "10px",
-      padding: "12px 14px",
-      borderRadius: "var(--studio-radius, 6px)",
-      // Themed surface, faintly tinted by the accent: a hardcoded light card
-      // would hold a dark-themed button (they share `--studio-*`) and read as
-      // black-on-black in a dark theme.
-      background:
-        "color-mix(in oklch, var(--studio-fill, #eaf1fb), var(--studio-primary, #1e5fbf) 8%)",
-      color: "var(--studio-line, #1a1a1a)",
-      borderLeft: "4px solid var(--studio-primary, #1e5fbf)",
-      boxShadow: "var(--studio-shadow-lg, 0 6px 20px rgba(0, 0, 0, 0.18))",
-      font: "13px/1.4 var(--studio-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif)",
-      opacity: "0",
-      transition: "opacity 0.25s ease",
-      pointerEvents: action ? "auto" : "none",
-    } as Partial<CSSStyleDeclaration>);
-
-    const dot = document.createElement("div");
-    Object.assign(dot.style, {
-      flex: "0 0 auto",
-      width: "8px",
-      height: "8px",
-      marginTop: "4px",
-      borderRadius: "50%",
-      background: "var(--studio-primary, #1e5fbf)",
-    });
-    if (!action) {
-      dot.animate(
-        [
-          { opacity: "0.3", transform: "scale(0.6)" },
-          { opacity: "1", transform: "scale(1)" },
-          { opacity: "0.3", transform: "scale(0.6)" },
-        ],
-        { duration: 1400, iterations: Infinity, easing: "ease-in-out" }
-      );
-    }
-
-    const inner = document.createElement("div");
-    inner.style.minWidth = "0";
-
-    const titleEl = document.createElement("div");
-    titleEl.textContent = title;
-    titleEl.style.fontWeight = "600";
-
-    const bodyEl = document.createElement("div");
-    bodyEl.textContent = body;
-    Object.assign(bodyEl.style, {
-      marginTop: "2px",
-      opacity: "0.75",
-      overflowWrap: "anywhere",
-    } as Partial<CSSStyleDeclaration>);
-
-    inner.append(titleEl, bodyEl);
-
-    if (action) {
-      ensureErrorStyles();
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "pw-error__load";
-      button.textContent = "⚡ Load suggested package";
-      button.style.marginTop = "8px";
-      button.addEventListener("click", action);
-      inner.append(button);
-    }
-
-    toast.append(dot, inner);
-
-    // Only the offer is dismissable — the progress toast retires itself, and a
-    // × on it would suggest it cancels the import, which it doesn't.
-    if (action) {
-      const close = document.createElement("button");
-      close.type = "button";
-      close.textContent = "×";
-      close.setAttribute("aria-label", "dismiss");
-      Object.assign(close.style, {
-        flex: "0 0 auto",
-        marginLeft: "auto",
-        alignSelf: "flex-start",
-        padding: "0 2px",
-        border: "none",
-        background: "none",
-        color: "inherit",
-        opacity: "0.5",
-        font: "16px/1 inherit",
-        cursor: "pointer",
-      } as Partial<CSSStyleDeclaration>);
-      close.addEventListener("click", () => this.#dismissToast());
-      toast.append(close);
-
-      const escape = (event: KeyboardEvent) => {
-        if (event.key === "Escape") this.#dismissToast();
-      };
-      window.addEventListener("keydown", escape);
-      this.#toastEscape = escape;
-    }
-    this.#element.append(toast);
-    this.#toast = toast;
-
-    requestAnimationFrame(() => {
-      toast.style.opacity = "1";
-    });
-
-    // An offer waits for the user; only the progress toast times itself out.
-    if (!action) {
-      this.#toastTimer = setTimeout(() => this.#dismissToast(), 8000);
-    }
-  }
-
-  #dismissToast(immediate = false): void {
-    if (this.#toastTimer) {
-      clearTimeout(this.#toastTimer);
-      this.#toastTimer = null;
-    }
-    if (this.#toastEscape) {
-      window.removeEventListener("keydown", this.#toastEscape);
-      this.#toastEscape = null;
-    }
-    const toast = this.#toast;
-    if (!toast) return;
-    this.#toast = null;
-    if (immediate) {
-      toast.remove();
-      this.#restoreToastPosition();
-      return;
-    }
-    toast.style.opacity = "0";
-    setTimeout(() => {
-      toast.remove();
-      this.#restoreToastPosition();
-    }, 300);
-  }
-
-  #restoreToastPosition(): void {
-    if (!this.#toastPositioned || this.#toast) return;
-    this.#toastPositioned = false;
-    this.#element.style.position = "";
   }
 
   async #importSuggestedModule(url: string): Promise<void> {
@@ -1034,43 +1319,81 @@ export class LegacyImpl {
     try {
       // A `suggestedImportUrl` can be an `automerge:` folder doc served through
       // the service worker as well as a plain HTTP(S) module bundle.
-      const mod = await importPackage(url);
-      if (Array.isArray(mod?.plugins)) {
-        registerPlugins(mod.plugins, url);
-      } else {
+      const { plugins, package: pkg } = await importPackageWithJson(url);
+      if (!plugins) {
         console.warn(`suggested module ${url} has no plugins array`);
-        this.#reportImportFailed(epoch, url);
+        this.#reportImportFailed(epoch, url, "it doesn't export any plugins");
+        return;
       }
+      if (!pkg) {
+        console.warn(
+          `suggested module ${url} has no package.json, which isn't supported; skipping it`
+        );
+        this.#reportImportFailed(epoch, url, "it has no package.json");
+        return;
+      }
+      const entry = packages.add(entryOf(pkg, plugins, { by: "suggested" }));
+      // A package that brings no tool would leave the card saying "loading…".
+      // Its entry's plugins, which have their legacy names renamed.
+      const toolId = this.#toolIn(entry.plugins);
+      if (!toolId) {
+        this.#reportImportFailed(epoch, url, this.#noToolReason());
+        return;
+      }
+      // The default tool only comes from a package list, so the reader's
+      // choice opens this view with the tool the package brought.
+      if (epoch === this.#initEpoch) this.#peek(toolId);
     } catch (error) {
       console.error(`Failed to import suggested module ${url}`, error);
-      this.#reportImportFailed(epoch, url, error);
+      const message = (error as Error)?.message ?? String(error);
+      this.#reportImportFailed(epoch, url, message);
     }
   }
 
+  // The id of a tool in `plugins` this view would open the doc with.
+  #toolIn(plugins: unknown[]): string | undefined {
+    const chosen = this.#chosenToolId();
+    const type = this.#handle ? getType(this.#handle.doc() ?? {}) : undefined;
+    return (plugins as (PackagePlugin | null)[]).find((p) => {
+      if (p?.type !== "patchwork:tool") return false;
+      if (chosen) return p.id?.toLowerCase() === chosen;
+      const supported = p.supportedDatatypes;
+      return (
+        !!type &&
+        Array.isArray(supported) &&
+        supported.some(
+          (id) =>
+            typeof id === "string" &&
+            id !== "*" &&
+            id.toLowerCase() === type.toLowerCase()
+        )
+      );
+    })?.id;
+  }
+
+  #noToolReason(): string {
+    const chosen = this.#chosenToolId();
+    if (chosen) return `it doesn't have the ${chosen} tool`;
+    const type = this.#handle ? getType(this.#handle.doc() ?? {}) : undefined;
+    return `it doesn't have a tool for ${type ?? "this"}`;
+  }
+
   /**
-   * The import registered nothing: say so and offer to try again, rather than
-   * sit empty once the progress toast times out. Only called where nothing
-   * could have registered, so no render is in flight.
+   * The import didn't bring a tool: say why on the card, and offer to try
+   * again, rather than leave it saying "loading…".
    */
-  #reportImportFailed(epoch: number, url: string, error?: unknown): void {
-    // It's over, so the suggestion can be offered again instead of a spinner.
+  #reportImportFailed(epoch: number, url: string, why: string): void {
     if (epoch !== this.#initEpoch) return;
     this.#requestedToolImports.delete(url);
-    if (this.#state !== State.unable) return;
-    this.#dismissToast(true);
-    // In place of the loading pulse, not under it.
-    this.#resetDisplay();
-    const err = error as Error | undefined;
-    this.#displayError(
-      `I couldn't load the package at ${url}.`,
-      err?.stack ?? err?.message,
-      error,
-      { label: "Try again", run: () => this.#loadSuggestedImport(url) }
-    );
+    this.#importFailures.set(url, why);
+    if (this.#state === State.unable) this.#queueRender();
   }
 
   #resetDisplay = () => {
     this.#removeErrorListeners();
+    this.#card?.dispose();
+    this.#card = null;
+    this.#cardKey = null;
     this.#content.replaceChildren();
   };
 }

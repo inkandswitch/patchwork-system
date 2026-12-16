@@ -10,7 +10,7 @@ import type {
   SedimentreeEvent,
   SedimentreeId,
 } from "@automerge/automerge-repo/sedimentree";
-import type { HivePower } from "@inkandswitch/patchwork-plugins";
+import type { HivePower } from "@inkandswitch/patchwork-filesystem";
 
 export type BackendCall =
   | { op: "create"; records: RecordBatch; documentId?: SedimentreeId }
