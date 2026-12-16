@@ -6,6 +6,8 @@ import initSubduction from "@automerge/automerge-subduction/slim";
 
 import {
   Repo,
+  isValidAutomergeUrl,
+  parseAutomergeUrl,
   type DocumentId,
   type PeerId,
 } from "@automerge/automerge-repo/slim";
@@ -403,7 +405,19 @@ async function evictLoaded() {
   }
 }
 
+// automerge-repo v3 document ids long enough to carry a keyhive id (32 bytes
+// or more) are someone else's to answer: this worker leaves them alone.
+function isKeyhiveLengthUrl(handoffURL: string): boolean {
+  const [maybeAutomergeUrl] = handoffURL.split("/");
+  if (!isValidAutomergeUrl(maybeAutomergeUrl)) return false;
+  return parseAutomergeUrl(maybeAutomergeUrl).binaryDocumentId.length >= 32;
+}
+
 async function handleHandoffRequest(message: HandoffRequestMessage) {
+  if (isKeyhiveLengthUrl(message.request.handoffURL)) {
+    log(`ignoring handoff ${message.id} for a keyhive-length document id`);
+    return;
+  }
   handoffStarted();
   try {
     const reply = await resolver.answer(message);
