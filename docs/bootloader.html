@@ -121,10 +121,29 @@
       sedimentree backend per Repo, and its IndexedDB storage allows one live
       backend per database. So tabs can't each be a node on a shared database,
       as they were on automerge-repo 2. The automerge SharedWorker is the
-      origin's one node. It holds the <code>SubductionBackend</code>, with its
-      IndexedDB (<code>&lt;prefix&gt;-documents</code>) and its socket to the
-      sync server. Its own small key-value database
-      (<code>&lt;prefix&gt;-hub</code>) keeps the signer seed.
+      origin's one node. It holds automerge-repo-keyhive's
+      <code>KeyhiveBackend</code>, a <code>SubductionBackend</code> that
+      encrypts every document with keyhive, with its IndexedDB
+      (<code>&lt;prefix&gt;-keyhive</code>: documents and keyhive's state) and
+      its socket to the sync server. Its own small key-value database
+      (<code>&lt;prefix&gt;-hub</code>) keeps the seed that both subduction and
+      keyhive sign with. Once the dial authenticates the sync server, the worker
+      grants it Relay on every document, so the server can sync them.
+    </p>
+
+    <p>
+      Tabs ask the worker's keyhive about access with <code>hive</code> calls
+      (<code>canRead</code>, <code>canWrite</code>, and
+      <code>contactCard</code> for this device's card) and hear
+      <code>hive-change</code> messages when it learns something.
+      <code>setup()</code> wraps these as <code>window.hive</code>. A tab's
+      handles have <code>handle.keyhive()</code> too: each of its methods is a
+      <code>docKeyhive</code> call on the document's session, which the worker
+      answers with its own <code>handle.keyhive()</code> for that document.
+      Keyhive's objects live in the worker's wasm memory, so the calls carry
+      plain values: agents as keyhive ids (<code>0x</code> and hex), powers as
+      <code>"relay"</code>, <code>"read"</code>, <code>"edit"</code> or
+      <code>"admin"</code>, and contact cards as bytes.
     </p>
 
     <p>

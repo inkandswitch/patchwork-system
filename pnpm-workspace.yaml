@@ -14,6 +14,8 @@ overrides:
   "@automerge/automerge-repo-react-hooks": "catalog:"
   "@automerge/react": "catalog:"
   "@automerge/subduction": "catalog:"
+  "@automerge/automerge-repo-keyhive": "catalog:"
+  "@keyhive/keyhive": "catalog:"
   solid-automerge: "catalog:"
 
 minimumReleaseAgeExclude:
@@ -21,6 +23,7 @@ minimumReleaseAgeExclude:
   - "@inkandswitch/*"
   - "@chee/*"
   - solid-automerge
+  - "@keyhive/keyhive@0.11.0"
 
 catalog:
   "@automerge/automerge": 3.5.0
@@ -31,6 +34,8 @@ catalog:
   "@automerge/automerge-repo-react-hooks": 3.0.0-rc.1
   "@automerge/react": 3.0.0-rc.1
   "@automerge/subduction": 0.29.0-automerge-repo-niceties.1
+  "@automerge/automerge-repo-keyhive": 0.9.1-keyhive.1
+  "@keyhive/keyhive": 0.11.0
   "@codemirror/commands": ^6.10.4
   "@codemirror/language": ^6.12.4
   "@codemirror/state": ^6.7.1

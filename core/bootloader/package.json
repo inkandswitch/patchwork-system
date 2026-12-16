@@ -65,6 +65,7 @@
   "dependencies": {
     "@automerge/automerge": "catalog:",
     "@automerge/automerge-repo": "catalog:",
+    "@automerge/automerge-repo-keyhive": "catalog:",
     "@automerge/automerge-repo-subduction": "catalog:",
     "@automerge/automerge-repo-subduction-network-websocket": "catalog:",
     "@automerge/automerge-repo-subduction-storage-indexeddb": "catalog:",
@@ -77,6 +78,7 @@
     "@inkandswitch/patchwork-filesystem": "workspace:^",
     "@inkandswitch/patchwork-plugins": "workspace:^",
     "@inkandswitch/patchwork-providers": "workspace:^",
+    "@keyhive/keyhive": "catalog:",
     "@types/debug": "^4.1.13",
     "debug": "^4.4.3",
     "resolve.exports": "^2.0.3",

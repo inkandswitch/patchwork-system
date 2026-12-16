@@ -99,7 +99,10 @@ export interface PatchworkOptions {
    */
   repo?: Repo;
 
-  /** @deprecated Patchwork no longer uses keyhive: ignored. */
+  /**
+   * The keyhive to answer access questions with when the site brings its own
+   * `repo`. Ignored otherwise: setup asks the automerge worker's.
+   */
   hive?: PatchworkHive;
 
   /**
@@ -163,7 +166,7 @@ export interface BootProgress {
  */
 export interface Patchwork {
   readonly repo: Repo;
-  /** @deprecated Patchwork no longer uses keyhive: never set. */
+  /** Keyhive, as it answers for this device. Also `window.hive`. */
   readonly hive?: PatchworkHive;
   readonly account: DocHandle<AccountDoc>;
   readonly signer?: SignerIdentity;

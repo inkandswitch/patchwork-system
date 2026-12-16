@@ -5,7 +5,7 @@
  * `window.patchwork`.
  *
  * It owns page-wide state (the `window.repo`, `window.Automerge`,
- * `window.AutomergeRepo` globals, custom elements, document
+ * `window.AutomergeRepo` and `window.hive` globals, custom elements, document
  * listeners), so it runs once per page; a second call throws.
  *
  * It's for a browser site's `main.ts`. Anything without a UI should import
@@ -77,7 +77,7 @@ declare global {
     repo: Repo;
     Automerge: typeof import("@automerge/automerge/slim");
     AutomergeRepo: typeof import("@automerge/automerge-repo/slim");
-    /** @deprecated Patchwork no longer uses keyhive: never set. */
+    /** The automerge worker's keyhive, when setup made the Repo. */
     hive?: PatchworkHive;
   }
 }
@@ -150,15 +150,17 @@ async function doSetup(
   report({ stage: "identity" });
 
   let repo: Repo;
+  let hive: PatchworkHive | undefined;
   let backend: (SedimentreeBackend & { serverConnected: boolean }) | undefined;
   let signerIdentity: SignerIdentity | undefined;
 
   if (options.repo) {
     log("using provided Repo");
     repo = options.repo;
+    hive = options.hive;
   } else {
     const tab = await createRepo();
-    ({ repo, signerIdentity } = tab);
+    ({ repo, hive, signerIdentity } = tab);
     const portBackend = tab.backend;
     backend = portBackend;
     // The service worker asks this tab to resolve its own `automerge:`
@@ -172,6 +174,7 @@ async function doSetup(
   window.Automerge = Automerge as typeof import("@automerge/automerge/slim");
   window.AutomergeRepo =
     AutomergeRepo as typeof import("@automerge/automerge-repo/slim");
+  if (hive) window.hive = hive;
 
   registerRepoProviderElement(repo as any);
 
@@ -189,7 +192,7 @@ async function doSetup(
     repoProvider.appendChild(rootElement);
   }
 
-  registerPatchworkViewElement({ repo });
+  registerPatchworkViewElement({ repo, hive });
 
   const accountKey = options.accountKey ?? "patchworkAccountURL";
   const loadOrderKey = `patchwork:load-order:${accountKey}`;
@@ -315,6 +318,7 @@ async function doSetup(
 
   return {
     repo,
+    hive,
     account: accountDocHandle,
     signer: signerIdentity,
     packages: moduleWatcher,

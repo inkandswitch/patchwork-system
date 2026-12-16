@@ -15,6 +15,7 @@ import {
 } from "@automerge/automerge-repo/sedimentree";
 import { ephemeral } from "@automerge/automerge-repo-subduction";
 import { EventQueue } from "./event-queue.js";
+import { portKeyhive } from "./port-keyhive.js";
 import type {
   BackendCall,
   ClientMessage,
@@ -45,15 +46,17 @@ type Session = {
 export class PortBackend implements SedimentreeBackend {
   /**
    * Handles get `broadcast()` and `ephemeral-message`, as they would on the
-   * worker's SubductionBackend: publishing goes to the worker, and its
-   * ephemeral events come back on the session like any other.
+   * worker's backend: publishing goes to the worker, and its ephemeral events
+   * come back on the session like any other. And `keyhive()`, which the
+   * worker's keyhive answers; see port-keyhive.ts.
    */
-  readonly handleExtensions = provides(ephemeral);
+  readonly handleExtensions = provides(ephemeral, portKeyhive);
   #port: MessagePort | undefined;
   #nextCall = 0;
   #nextSession = 0;
   readonly #calls = new Map<number, Pending>();
   readonly #sessions = new Map<number, Session>();
+  readonly #hiveListeners = new Set<() => void>();
   /** Sessions opened again on a new worker, until its initial load is done. */
   readonly #reopened = new WeakSet<Session>();
   readonly #lock: string;
@@ -95,13 +98,10 @@ export class PortBackend implements SedimentreeBackend {
     }
   }
 
-  /**
-   * Hear when keyhive in the worker learns something.
-   *
-   * @deprecated Patchwork no longer uses keyhive: `listener` is never called.
-   */
-  onHiveChange(_listener: () => void): () => void {
-    return () => {};
+  /** Hear when keyhive in the worker learns something. */
+  onHiveChange(listener: () => void): () => void {
+    this.#hiveListeners.add(listener);
+    return () => this.#hiveListeners.delete(listener);
   }
 
   /** Ask the worker something that isn't a backend operation. */
@@ -173,6 +173,7 @@ export class PortBackend implements SedimentreeBackend {
       // postMessage copies `bytes` before this returns, so the caller may reuse them
       publishEphemeral: (bytes: Uint8Array) =>
         this.call({ op: "publishEphemeral", session, bytes }),
+      docKeyhive: (call) => this.call({ op: "docKeyhive", session, call }),
       close: async () => {
         if (!this.#sessions.delete(session)) return;
         this.#send({ type: "close", session });
@@ -233,6 +234,9 @@ export class PortBackend implements SedimentreeBackend {
         else s.queue.end();
         return;
       }
+      case "hive-change":
+        for (const listener of this.#hiveListeners) listener();
+        return;
       case "status":
         if (this.#serverConnected === message.connected) return;
         this.#serverConnected = message.connected;

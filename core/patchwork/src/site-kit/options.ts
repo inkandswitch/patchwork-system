@@ -30,7 +30,7 @@ export interface PatchworkNetlifyOptions {
   immutableAssets?: boolean;
 }
 
-/** @deprecated Patchwork no longer uses keyhive. */
+/** @deprecated Every site runs on keyhive now, with nothing to configure. */
 export interface PatchworkKeyhiveOptions {
   /** @deprecated Ignored. */
   ark?: ArkVersion;
@@ -73,7 +73,7 @@ export interface PatchworkSiteOptions {
   /** manifest background_color */
   backgroundColor?: string;
 
-  /** @deprecated Patchwork no longer uses keyhive: ignored. */
+  /** @deprecated Every site runs on keyhive now: ignored. */
   keyhive?: boolean | PatchworkKeyhiveOptions;
 
   /**

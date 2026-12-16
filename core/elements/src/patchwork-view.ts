@@ -74,7 +74,7 @@ export type RegisterPatchworkViewElementParams = {
    * {@link ComponentRender}).
    */
   repo: Repo;
-  /** @deprecated Patchwork no longer uses keyhive: ignored. */
+  /** Handed to legacy-mode tools as `element.hive`. */
   hive?: PatchworkHive;
 };
 
@@ -98,7 +98,7 @@ declare global {
 }
 
 export type LegacyPatchworkViewElement = PatchworkViewElementBase & {
-  /** @deprecated Patchwork no longer uses keyhive: never set. */
+  /** Keyhive, as it answers for this device, when the site has one. */
   hive?: PatchworkHive;
 };
 
@@ -127,6 +127,8 @@ export function registerPatchworkViewElement(
       // Made on first render; `element.repo` is this.
       #overlayRepo: OverlayRepo | null = null;
       repo!: Repo;
+      // Legacy tools run on this element, so they find it as `element.hive`.
+      hive = params.hive;
 
       // Legacy mode runs on this element, not a child, so events dispatched on
       // `<patchwork-view>` and the tool's listeners meet on one node.

@@ -43,6 +43,8 @@ overrides:
   '@automerge/automerge-repo-react-hooks': 3.0.0-rc.1
   '@automerge/react': 3.0.0-rc.1
   '@automerge/subduction': 0.29.0-automerge-repo-niceties.1
+  '@automerge/automerge-repo-keyhive': 0.9.1-keyhive.1
+  '@keyhive/keyhive': 0.11.0
   solid-automerge: ^2.0.1
 
 importers:
@@ -76,6 +78,9 @@ importers:
       '@automerge/automerge-repo':
         specifier: 3.0.0-rc.1
         version: 3.0.0-rc.1
+      '@automerge/automerge-repo-keyhive':
+        specifier: 0.9.1-keyhive.1
+        version: 0.9.1-keyhive.1
       '@automerge/automerge-repo-subduction':
         specifier: 3.0.0-rc.1
         version: 3.0.0-rc.1
@@ -112,6 +117,9 @@ importers:
       '@inkandswitch/patchwork-providers':
         specifier: workspace:^
         version: link:../../packages/providers/core
+      '@keyhive/keyhive':
+        specifier: 0.11.0
+        version: 0.11.0
       '@types/debug':
         specifier: ^4.1.13
         version: 4.1.13
@@ -441,6 +449,10 @@ importers:
         version: 7.3.6(@types/node@24.13.3)
 
 packages:
+
+  '@automerge/automerge-repo-keyhive@0.9.1-keyhive.1':
+    resolution: {integrity: sha512-jsfDOKwChgjNg/VG+gQOzU1FmgTxI3vXvokh9N5oWx78oQaD587s1l/Js9n8wf9n92vzvk0LAMhRbHEbc6OopQ==}
+    engines: {node: '>=22.13'}
 
   '@automerge/automerge-repo-react-hooks@3.0.0-rc.1':
     resolution: {integrity: sha512-n9g7fA38lJmgB8LJZU3FQOqrn3r3s6JWyJKF7ExuAVJmIHAW5Q+bI5LuNhwtBCVI43nMjR+8ZlsR5p62JgcV0A==}
@@ -1056,6 +1068,9 @@ packages:
 
   '@jridgewell/sourcemap-codec@1.5.5':
     resolution: {integrity: sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og==}
+
+  '@keyhive/keyhive@0.11.0':
+    resolution: {integrity: sha512-PKM4VTJL5oc/KwalN+FFBTKmHCSfBh2xM4GHjGr/oKKVkX0XNt+ZCixuaCJBIEDCfiZW2k05XcxQ7vv/nEENiQ==}
 
   '@lezer/common@1.5.2':
     resolution: {integrity: sha512-sxQE460fPZyU3sdc8lafxiPwJHBzZRy/udNFynGQky1SePYBdhkBl1kOagA9uT3pxR8K09bOrmTUqA9wb/PjSQ==}
@@ -1997,6 +2012,15 @@ packages:
 
 snapshots:
 
+  '@automerge/automerge-repo-keyhive@0.9.1-keyhive.1':
+    dependencies:
+      '@automerge/automerge-repo': 3.0.0-rc.1
+      '@automerge/automerge-repo-subduction': 3.0.0-rc.1
+      '@automerge/subduction': 0.29.0-automerge-repo-niceties.1
+      '@keyhive/keyhive': 0.11.0
+    transitivePeerDependencies:
+      - supports-color
+
   '@automerge/automerge-repo-react-hooks@3.0.0-rc.1(react-dom@18.3.1(react@18.3.1))(react@18.3.1)':
     dependencies:
       '@automerge/automerge': 3.5.0
@@ -2499,6 +2523,8 @@ snapshots:
       '@types/node': 24.13.3
 
   '@jridgewell/sourcemap-codec@1.5.5': {}
+
+  '@keyhive/keyhive@0.11.0': {}
 
   '@lezer/common@1.5.2': {}
 

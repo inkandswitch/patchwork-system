@@ -1,9 +1,8 @@
-// Starting the automerge worker's wasm: automerge and subduction, each from
-// the file this build emitted (see
-// emitted.ts). Tabs need only automerge: their Repo's backend is a port to
-// the worker.
+// Starting the automerge worker's wasm: automerge, subduction and keyhive,
+// each from the file this build emitted (see emitted.ts). Tabs need only
+// automerge: their Repo's backend is a port to the worker.
 import { initializeWasm } from "@automerge/automerge/slim";
-import { AUTOMERGE_WASM, SUBDUCTION_WASM } from "./emitted.js";
+import { AUTOMERGE_WASM, KEYHIVE_WASM, SUBDUCTION_WASM } from "./emitted.js";
 
 let ready: Promise<void> | undefined;
 
@@ -11,6 +10,7 @@ export function initHubWasm(): Promise<void> {
   ready ??= Promise.all([
     initializeWasm(new Request(AUTOMERGE_WASM)),
     initSubduction(),
+    initKeyhive(),
   ]).then(() => undefined);
   ready.catch(() => (ready = undefined));
   return ready;
@@ -31,6 +31,20 @@ async function initSubduction() {
   initSync({ module });
 }
 
+// keyhive the same way: automerge-repo-keyhive's own `initKeyhiveWasm` would
+// decode a base64 copy of the wasm bundled into the worker instead of the
+// file this build emitted
+async function initKeyhive() {
+  const [slim, module] = await Promise.all([
+    import("@keyhive/keyhive/slim"),
+    compile(KEYHIVE_WASM),
+  ]);
+  const { initSync } = slim as unknown as {
+    initSync(input: { module: WebAssembly.Module }): unknown;
+  };
+  initSync({ module });
+}
+
 async function compile(url: string): Promise<WebAssembly.Module> {
   const module = await WebAssembly.compileStreaming(fetch(url));
   compiled.set(module, url);
@@ -45,8 +59,8 @@ let watching = false;
 
 /**
  * Note the memory of every wasm instance from here on. automerge
- * instantiates from its `Request` (instantiateStreaming), subduction from
- * the module compiled above (new WebAssembly.Instance); none hands back its
+ * instantiates from its `Request` (instantiateStreaming), subduction and
+ * keyhive from the modules compiled above (new WebAssembly.Instance); none hands back its
  * instance.
  */
 export function watchWasmMemories(): void {
@@ -90,6 +104,9 @@ const bytesFrom = (file: string) =>
 
 /** How much memory this instance's wasm holds, in MB. */
 export function wasmGrowthMb(): number {
-  const bytes = bytesFrom(AUTOMERGE_WASM) + bytesFrom(SUBDUCTION_WASM);
+  const bytes =
+    bytesFrom(AUTOMERGE_WASM) +
+    bytesFrom(SUBDUCTION_WASM) +
+    bytesFrom(KEYHIVE_WASM);
   return Math.round(bytes / 1048576);
 }

@@ -20,7 +20,7 @@ export type ToolImplementation<T = unknown> = ToolRender<T>;
 // todo(chee): repo on here might be temporary, think about it
 export type ToolElement = HTMLElement & {
   repo: Repo;
-  /** @deprecated Patchwork no longer uses keyhive: never set. */
+  /** Keyhive, as it answers for this device, when the site has one. */
   hive?: PatchworkHive;
 };
 

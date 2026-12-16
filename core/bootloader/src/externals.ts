@@ -40,7 +40,7 @@ export async function resolveExternal(
 }
 
 /**
- * automerge/subduction's wasm binaries, by the file name the dev
+ * automerge/subduction/keyhive's wasm binaries, by the file name the dev
  * server serves them under (see emitted.ts). Resolved from this package's
  * node_modules for the same reason as {@link resolveExternal}.
  */
@@ -54,11 +54,15 @@ export function wasmAssets(): { fileName: string; path: string }[] {
       fileName: "subduction.wasm",
       path: require.resolve("@automerge/subduction/wasm"),
     },
+    {
+      fileName: "keyhive.wasm",
+      path: require.resolve("@keyhive/keyhive/wasm"),
+    },
   ];
 }
 
 /**
- * Emits automerge/subduction's wasm binaries as build assets, under
+ * Emits automerge/subduction/keyhive's wasm binaries as build assets, under
  * content-hashed names (the build's `assetFileNames`). Returns each one's
  * reference id by its file name, for `this.getFileName`.
  */
