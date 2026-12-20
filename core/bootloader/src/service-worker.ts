@@ -15,6 +15,7 @@ import {
 // installs a replacement service worker when they do, and the controllerchange
 // that follows is how open tabs learn a deploy happened (see setup.ts).
 import { buildId } from "./build-id.js";
+import { supersededAssetKeys } from "./cache-pruning.js";
 
 const DEFAULT_CACHE_NAME = "patchwork";
 
@@ -81,6 +82,40 @@ self.addEventListener("install", (event) => {
   (event as ExtendableEvent).waitUntil(self.skipWaiting());
 });
 
+// Resolved assets are immutable, so a new version of a package is stored
+// beside the old ones rather than over them. After storing one, drop the
+// versions it supersedes (see cache-pruning.ts). A build's files arrive in a
+// burst, so one sweep runs a moment after the last of them.
+const PRUNE_DELAY_MS = 2_000;
+let pendingPrune: Promise<void> | undefined;
+
+function pruneSoon(): Promise<void> {
+  pendingPrune ??= (async () => {
+    await new Promise((resolve) => setTimeout(resolve, PRUNE_DELAY_MS));
+    pendingPrune = undefined;
+    await pruneSupersededAssets();
+  })();
+  return pendingPrune;
+}
+
+async function pruneSupersededAssets() {
+  const cache = await caches.open(cachename);
+  const requests = await cache.keys();
+  const superseded = new Set(
+    supersededAssetKeys(
+      requests.map((request) => request.url),
+      self.location.origin
+    )
+  );
+  if (superseded.size === 0) return;
+  log(`dropping ${superseded.size} cached asset(s) of superseded versions`);
+  await Promise.all(
+    requests
+      .filter((request) => superseded.has(request.url))
+      .map((request) => cache.delete(request))
+  );
+}
+
 async function clearOtherCaches() {
   const names = await caches.keys();
   await Promise.all(
@@ -96,6 +131,10 @@ self.addEventListener("activate", (event) => {
     (async () => {
       await clearOtherCaches();
       await self.clients.claim();
+      // Caches kept by a worker from before pruning hold every version.
+      pruneSoon().catch((error) => {
+        console.warn("error pruning %s", cachename, error);
+      });
       // Pre-cache the pages of already-open clients so they survive going
       // offline before the next navigation.
       const clients = await self.clients.matchAll({ type: "window" });
@@ -521,11 +560,19 @@ async function serveHandoff(
     if (isImmutable(response)) {
       const copy = response.clone();
       fetchEvent.waitUntil(
-        cache.put(fetchEvent.request, copy).catch((error) => {
-          // Always loud, as for the page cache: a QuotaExceededError here is
-          // the first sign the origin is under storage pressure.
-          console.warn("error caching %s in %s", handoffURL.href, cachename, error);
-        })
+        cache
+          .put(fetchEvent.request, copy)
+          .then(pruneSoon)
+          .catch((error) => {
+            // Always loud, as for the page cache: a QuotaExceededError here is
+            // the first sign the origin is under storage pressure.
+            console.warn(
+              "error caching %s in %s",
+              handoffURL.href,
+              cachename,
+              error
+            );
+          })
       );
     }
     return response;
